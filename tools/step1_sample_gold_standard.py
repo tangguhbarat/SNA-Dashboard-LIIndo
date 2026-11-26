@@ -103,6 +103,17 @@ def main(target_total=1000):
         sample_df = df.loc[list(selected_indices)[:target_total]].sample(frac=1.0, random_state=42).reset_index(drop=True)
 
     cols = [c for c in ['platform', 'topic', 'cleaned_content', 'raw_content', 'sentiment_name', 'emotion', 'author', 'url'] if c in sample_df.columns]
+    if os.path.exists(OUTPUT_PATH):
+        folder = os.path.dirname(OUTPUT_PATH)
+        stem, ext = os.path.splitext(os.path.basename(OUTPUT_PATH))
+        cand = os.path.join(folder, f"{stem}-old{ext}")
+        if os.path.exists(cand):
+            idx = 1
+            while os.path.exists(os.path.join(folder, f"{stem}-old{idx}{ext}")):
+                idx += 1
+            cand = os.path.join(folder, f"{stem}-old{idx}{ext}")
+        os.rename(OUTPUT_PATH, cand)
+        print(f"📦 Arsipkan sampel lama: {os.path.basename(OUTPUT_PATH)} -> {os.path.basename(cand)}")
     sample_df[cols].to_csv(OUTPUT_PATH, index=False, encoding='utf-8-sig')
     print(f"✅ Berhasil menyimpan {len(sample_df):,} sampel Gold Standard ke: {OUTPUT_PATH}")
 

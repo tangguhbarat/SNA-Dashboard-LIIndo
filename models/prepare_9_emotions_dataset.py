@@ -156,9 +156,18 @@ def generate_balanced_splits(df, samples_per_class=3500, random_state=42):
 
     os.makedirs(DATA_DIR, exist_ok=True)
     cols_to_save = ['cleaned_content', 'emotion_9', 'label', 'sentiment', 'platform', 'topic']
-    train_df[cols_to_save].to_csv(os.path.join(DATA_DIR, 'train_emotion_9.csv'), index=False, encoding='utf-8')
-    val_df[cols_to_save].to_csv(os.path.join(DATA_DIR, 'val_emotion_9.csv'), index=False, encoding='utf-8')
-    test_df[cols_to_save].to_csv(os.path.join(DATA_DIR, 'test_emotion_9.csv'), index=False, encoding='utf-8')
+    for fname, part_df in [('train_emotion_9.csv', train_df), ('val_emotion_9.csv', val_df), ('test_emotion_9.csv', test_df)]:
+        fpath = os.path.join(DATA_DIR, fname)
+        if os.path.exists(fpath):
+            stem, ext = os.path.splitext(fname)
+            cand = os.path.join(DATA_DIR, f"{stem}-old{ext}")
+            if os.path.exists(cand):
+                idx = 1
+                while os.path.exists(os.path.join(DATA_DIR, f"{stem}-old{idx}{ext}")):
+                    idx += 1
+                cand = os.path.join(DATA_DIR, f"{stem}-old{idx}{ext}")
+            os.rename(fpath, cand)
+        part_df[cols_to_save].to_csv(fpath, index=False, encoding='utf-8')
 
     meta_path = os.path.join(DATA_DIR, 'emotion_9_metadata.json')
     with open(meta_path, 'w', encoding='utf-8') as f:

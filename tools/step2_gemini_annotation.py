@@ -45,23 +45,51 @@ VALID_SENTIMENTS = {'Positif', 'Netral', 'Negatif'}
 VALID_EMOTIONS_9 = {'Trust', 'Anticipation', 'Joy', 'Disgust', 'Fear', 'Sadness', 'Anger', 'Surprise', 'Neutral'}
 EMO_LABEL_MAP = {name: idx for idx, name in enumerate(['Trust', 'Anticipation', 'Joy', 'Disgust', 'Fear', 'Sadness', 'Anger', 'Surprise', 'Neutral'])}
 
-PROMPT = """Kamu ahli linguistik & analisis sentimen Bahasa Indonesia untuk domain {domain}.
+PROMPT = """Kamu ahli linguistik Bahasa Indonesia dan analis opini publik khusus Lembaga Islam Indonesia (LII: Nahdlatul Ulama / NU, Muhammadiyah, & BAZNAS).
 
-Berikan label untuk setiap teks:
+Tentukan label untuk SETIAP teks berikut secara cermat berdasarkan MAKSUD UTUH kalimat (bukan kata per kata):
 - sentiment: "Positif" / "Netral" / "Negatif"
-- emotion: pilih TEPAT SATU dari 9 emosi Plutchik berikut:
-  * Positif : "Trust" / "Anticipation" / "Joy"
-  * Negatif : "Disgust" / "Fear" / "Sadness" / "Anger"
-  * Netral  : "Surprise" / "Neutral"
-- confidence: 0.0-1.0
-- reason: alasan singkat 1 kalimat
+- emotion: pilih TEPAT SATU dari 9 emosi Plutchik sesuai valensi sentiment-nya:
+  * JIKA Positif -> pilih: "Trust" (percaya/dukungan/amanah/apresiasi) | "Joy" (senang/bangga/ucapan selamat) | "Anticipation" (harapan tulus/optimisme/doa baik untuk kemajuan)
+  * JIKA Negatif -> pilih: "Anger" (marah/kritik tajam/sarkasme/protes keras/umpatan) | "Disgust" (jijik/muak terhadap suap/korupsi/skandal/munafik) | "Sadness" (sedih/duka/kecewa/miris) | "Fear" (takut/cemas/khawatir akan bahaya/keracunan/ancaman nyata)
+  * JIKA Netral  -> pilih: "Neutral" (berita objektif/laporan acara/pengumuman/kutipan netral) | "Surprise" (kabar mengejutkan yang tidak memuji atau mengecam)
+- confidence: float 0.0 - 1.0
+- reason: alasan singkat <= 12 kata
 
-PENTING: Pahami konteks utuh, sarkasme, dan negasi (bukan kata per kata). Berita objektif informatif = "Netral" & "Neutral".
-Output HANYA JSON array valid tanpa markdown:
-[{{"idx":0,"sentiment":"Netral","emotion":"Neutral","confidence":0.9,"reason":"..."}}]
+ATURAN WAJIB ANTI SALAH SENTIMEN LII:
+1. BERITA / LAPORAN ACARA OBJEKTIF = "Netral" + "Neutral".
+   Jangan terjebak kata tunggal seperti "salah satu", "salah satunya", "ketat", "pemilihan", "penetapan", atau "masalah".
+   Contoh: "Hasil final tokoh terpilih sebagai anggota AHWA Muktamar NU ke-35 ... memilih salah satunya menjadi Ketua Tanfidziah" -> sentiment="Netral", emotion="Neutral".
+2. AKSI SOSIAL, FILANTROPI, & BANTUAN BENCANA (BAZNAS/LAZISMU/LAZISNU/MDMC/LPBI) = "Positif" ("Trust" atau "Joy"), BUKAN Negatif meski ada kata "krisis", "bencana", "banjir", atau "korban".
+   Contoh: "BAZNAS Riau resmikan 5 sarana air bersih bantu atasi krisis di Indragiri Hilir" -> sentiment="Positif", emotion="Trust".
+3. KUTIPAN AYAT, HADITS, TAUSIYAH UMUM, & KALENDER IBADAH = "Netral" ("Neutral"), bukan "Negatif" meski menyinggung kata "tobat", "neraka", atau "amanat" secara normatif.
+4. SARKASME / KRITIK TAJAM / DUGAAN SUAP / KERICUHAN / UMPATAN = "Negatif" ("Anger" atau "Disgust").
+   Waspadai pujian semu bernada sindiran ("Keren banget ormas dapet tambang tapi muktamar ricuh").
+5. APRESIASI / DOA TULUS / PRESTASI / HARLAH = "Positif" ("Joy", "Trust", atau "Anticipation").
+
+Output HANYA JSON array valid tanpa markdown/teks lain:
+[{{"idx":0,"sentiment":"Netral","emotion":"Neutral","confidence":0.95,"reason":"laporan objektif hasil pemilihan AHWA"}}]
 
 TEKS:
 {texts}"""
+
+
+def _archive_existing_file(filepath):
+    """Arsipkan file lama menjadi <nama>-old.<ext>, lalu <nama>-old1.<ext>, <nama>-old2.<ext>, dst."""
+    if not filepath or not os.path.exists(filepath):
+        return None
+    folder = os.path.dirname(filepath)
+    base = os.path.basename(filepath)
+    stem, ext = os.path.splitext(base)
+    cand = os.path.join(folder, f"{stem}-old{ext}")
+    if os.path.exists(cand):
+        idx = 1
+        while os.path.exists(os.path.join(folder, f"{stem}-old{idx}{ext}")):
+            idx += 1
+        cand = os.path.join(folder, f"{stem}-old{idx}{ext}")
+    os.rename(filepath, cand)
+    print(f"   📦 Arsipkan file lama: {base} -> {os.path.basename(cand)}")
+    return cand
 
 
 def _parse_json_response(text, expected_n):
@@ -121,8 +149,19 @@ def main():
 
     # pyrefly: ignore [missing-import]
     from google import genai
+    from google.genai import types as genai_types
     clients = [genai.Client(api_key=k) for k in api_keys]
     dead_clients = set()
+
+    try:
+        gen_cfg = genai_types.GenerateContentConfig(
+            temperature=0.1,
+            max_output_tokens=8192,
+            response_mime_type='application/json',
+            thinking_config=genai_types.ThinkingConfig(thinking_budget=0),
+        )
+    except Exception:
+        gen_cfg = {'temperature': 0.1, 'max_output_tokens': 8192, 'response_mime_type': 'application/json'}
 
     print("=" * 70)
     print(f"🤖 ANOTASI GOLD STANDARD GEMINI API — {PROJECT_TITLE}")
@@ -131,7 +170,11 @@ def main():
     print("=" * 70)
 
     df = pd.read_csv(INPUT_PATH)
-    cp = json.load(open(CHECKPOINT_PATH, encoding='utf-8')) if os.path.exists(CHECKPOINT_PATH) else {"done": [], "ann": []}
+    resume_mode = ('--resume' in sys.argv)
+    if not resume_mode:
+        _archive_existing_file(OUTPUT_PATH)
+        _archive_existing_file(CHECKPOINT_PATH)
+    cp = json.load(open(CHECKPOINT_PATH, encoding='utf-8')) if (resume_mode and os.path.exists(CHECKPOINT_PATH)) else {"done": [], "ann": []}
     done = set(cp.get("done", []))
     anns = cp.get("ann", [])
 
@@ -157,7 +200,7 @@ def main():
                     resp = clients[c_idx].models.generate_content(
                         model=model_name,
                         contents=prompt_str,
-                        config={'temperature': 0.1, 'max_output_tokens': 2048},
+                        config=gen_cfg,
                     )
                     batch_res = _parse_json_response(resp.text, len(bdf))
                     if batch_res:

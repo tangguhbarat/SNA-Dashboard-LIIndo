@@ -192,9 +192,18 @@ def prepare_labeled_dataset(sample_size=30000):
     )
 
     os.makedirs(OUTPUT_DIR, exist_ok=True)
-    train_df.to_csv(os.path.join(OUTPUT_DIR, 'train.csv'), index=False, encoding='utf-8-sig')
-    val_df.to_csv(os.path.join(OUTPUT_DIR, 'val.csv'), index=False, encoding='utf-8-sig')
-    test_df.to_csv(os.path.join(OUTPUT_DIR, 'test.csv'), index=False, encoding='utf-8-sig')
+    for fname, part_df in [('train.csv', train_df), ('val.csv', val_df), ('test.csv', test_df)]:
+        fpath = os.path.join(OUTPUT_DIR, fname)
+        if os.path.exists(fpath):
+            stem, ext = os.path.splitext(fname)
+            cand = os.path.join(OUTPUT_DIR, f"{stem}-old{ext}")
+            if os.path.exists(cand):
+                idx = 1
+                while os.path.exists(os.path.join(OUTPUT_DIR, f"{stem}-old{idx}{ext}")):
+                    idx += 1
+                cand = os.path.join(OUTPUT_DIR, f"{stem}-old{idx}{ext}")
+            os.rename(fpath, cand)
+        part_df.to_csv(fpath, index=False, encoding='utf-8-sig')
 
     print(f"\n📦 Pembagian Dataset Tersimpan di {OUTPUT_DIR}:")
     print(f"   - Train Set (80%)      : {len(train_df):,} baris")
