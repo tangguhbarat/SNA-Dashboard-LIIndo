@@ -166,6 +166,84 @@ def extract_emojis(text):
     return [c for c in text if c in emoji.EMOJI_DATA]
 
 
+def _apply_fast_lii_sentiment_guardrail(df: pd.DataFrame) -> None:
+    """
+    Lapisan koreksi cepat (<0.4s) pada korpus LII saat startup agar label data selaras
+    dengan guardrail halaman Test Sentimen (menangani bug 'salah satu', doa tulus,
+    apresiasi panjang, serta berita aksi filantropi BAZNAS/LAZISNU/LAZISMU).
+    """
+    if df is None or len(df) == 0 or 'sentiment_name' not in df.columns:
+        return
+    is_neg = (df['sentiment_name'] == 'Negatif')
+    if not is_neg.any():
+        return
+
+    raw_s = df.loc[is_neg, 'raw_content'] if 'raw_content' in df.columns else df.loc[is_neg, 'cleaned_content']
+    t_neg = raw_s.fillna(df.loc[is_neg, 'cleaned_content']).fillna('').astype(str).str.lower()
+
+    is_bereavement = t_neg.str.contains(
+        r'\b(?:innalillahi|berduka\s+cita|turut\s+berduka|belasungkawa)\b',
+        regex=True, na=False
+    )
+    has_severe_bad = t_neg.str.contains(
+        r'\b(?:ajg|anjg|anjing|bangsat|bajingan|brengsek|tolol|bodoh|goblok|goblog|idiot|bego|dungu|keparat|kampret|jancok|jancuk|asu|bgst|biadab|bedebah|sialan|'
+        r'korupsi|korup|suap|riswah|skandal|ricuh|kisruh|tolak|menolak|penolakan|bubar|bubarkan|bobrok|munafik|menipu|ditipu|penipuan|gagal|hancur|ancur|fitnah|curang|maling|'
+        r'keracunan|rusak|buruk|ngamuk|boikot|kacau|zalim|dzalim|cacat|penyelewengan)\b',
+        regex=True, na=False
+    )
+    has_bad = has_severe_bad | t_neg.str.contains(
+        r'\b(?:kritik|protes|marah|geram|kecewa|sedih|sesat|konflik|pecah|polemik|pencitraan|politisasi|mengancam|ancaman|berbahaya|rugi|merugikan|sengsara|menderita|menyesal|parah)\b',
+        regex=True, na=False
+    )
+
+    prayer_or_warm = (~is_bereavement) & t_neg.str.contains(
+        r'\bsemoga\b.*?\b(?:amien|aamiin|amiin|amin|lancar|sukses|berkah|dirahmati|amanah|terbaik|menjadi\s+(?:rois|rais|ketua))\b|'
+        r'\b(?:terima\s+kasih,\s*yai|hati\s+yang\s+penuh\s+cinta|selamat\s+dan\s+sukses|selamat\s+harlah)\b',
+        regex=True, na=False
+    )
+    charity_or_praise = (~is_bereavement) & (~has_bad) & (
+        (
+            t_neg.str.contains(r'\b(?:baznas|lazismu|lazisnu|nu\s+care|zakat|infak|sedekah|bantuan|santunan|beasiswa)\b', regex=True, na=False)
+            & t_neg.str.contains(r'\b(?:bantu|atasi|mengatasi|salurkan|menyalurkan|diresmikan|peduli|apresiasi|terima\s+kasih|alhamdulillah)\b', regex=True, na=False)
+        )
+        | t_neg.str.contains(r'\b(?:luar\s+biasa|alhamdulillah|ucapan\s+terima\s+kasih)\b', regex=True, na=False)
+    )
+
+    flip_pos_mask = (~has_severe_bad) & (prayer_or_warm | charity_or_praise)
+    flip_net_mask = (~has_bad) & (~flip_pos_mask) & t_neg.str.contains(
+        r'\bsalah\s+(?:satu(?:nya)?|seorang)\b', regex=True, na=False
+    )
+
+    pos_idx = t_neg.index[flip_pos_mask]
+    net_idx = t_neg.index[flip_net_mask]
+
+    if len(pos_idx) > 0:
+        df.loc[pos_idx, 'sentiment_name'] = 'Positif'
+        if 'sentiment_label' in df.columns:
+            df.loc[pos_idx, 'sentiment_label'] = 2
+        if 'sentiment_score' in df.columns:
+            df.loc[pos_idx, 'sentiment_score'] = 0.85
+        if 'emotion' in df.columns:
+            is_hope = prayer_or_warm.loc[pos_idx] & t_neg.loc[pos_idx].str.contains(r'\b(?:semoga|amien|aamiin|amiin|amin)\b', regex=True, na=False)
+            is_joy = charity_or_praise.loc[pos_idx] & t_neg.loc[pos_idx].str.contains(r'\b(?:luar\s+biasa|alhamdulillah|selamat)\b', regex=True, na=False)
+            df.loc[pos_idx, 'emotion'] = 'Trust'
+            joy_idx = pos_idx[is_joy]
+            if len(joy_idx) > 0:
+                df.loc[joy_idx, 'emotion'] = 'Joy'
+            hope_idx = pos_idx[is_hope]
+            if len(hope_idx) > 0:
+                df.loc[hope_idx, 'emotion'] = 'Anticipation'
+
+    if len(net_idx) > 0:
+        df.loc[net_idx, 'sentiment_name'] = 'Netral'
+        if 'sentiment_label' in df.columns:
+            df.loc[net_idx, 'sentiment_label'] = 1
+        if 'sentiment_score' in df.columns:
+            df.loc[net_idx, 'sentiment_score'] = 0.0
+        if 'emotion' in df.columns:
+            df.loc[net_idx, 'emotion'] = 'Neutral'
+
+
 def _empty_schema_df():
     now_ts = pd.Timestamp.now()
     return pd.DataFrame({
@@ -347,6 +425,11 @@ def _load_main_data_cached(cache_key: str):
 
     if 'emotion' not in df.columns:
         df['emotion'] = df['cleaned_content'].apply(detect_emotion)
+
+    try:
+        _apply_fast_lii_sentiment_guardrail(df)
+    except Exception:
+        pass
 
     if 'detected_region' not in df.columns or 'issue_category' not in df.columns:
         try:
