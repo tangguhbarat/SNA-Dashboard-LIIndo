@@ -271,11 +271,6 @@ st.markdown("""
         margin: 0 !important;
     }
 
-    div[data-testid="stVerticalBlockBorderWrapper"],
-    div[data-testid="stVerticalBlock"] {
-        overflow: visible;
-    }
-
     div[data-testid="stPlotlyChart"] {
         background-color: transparent !important;
         border: none !important;

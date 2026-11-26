@@ -3602,8 +3602,14 @@ def render_slide_sentiment_search(df, selected_topic='Semua', topic_label=None, 
 </div>
 </div>""")
 
-        with st.container(height=540, border=True):
-            render_html("".join(cards_html))
+        scroll_box_html = (
+            '<div style="height:540px; max-height:540px; overflow-y:auto; overflow-x:hidden; '
+            'padding:12px; background:#F8FAFC; border:1px solid #CBD5E1; border-radius:10px; '
+            'box-sizing:border-box; margin-bottom:14px;">'
+            + "".join(cards_html)
+            + '</div>'
+        )
+        render_html(scroll_box_html)
 
     t_neg, t_pos, t_net, t_all = st.tabs([
         f"Negatif ({len(df_v_neg):,})",

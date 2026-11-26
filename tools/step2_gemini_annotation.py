@@ -39,7 +39,7 @@ OUTPUT_PATH = os.path.join(DATA_DIR, 'gold_standard_annotated_1000.csv')
 CHECKPOINT_PATH = os.path.join(DATA_DIR, 'annotation_checkpoint.json')
 
 BATCH_SIZE = 5
-MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.0-flash-lite']
+MODELS = ['gemini-3-flash-preview', 'gemini-3.1-flash-lite-preview', 'gemini-flash-lite-latest']
 
 VALID_SENTIMENTS = {'Positif', 'Netral', 'Negatif'}
 VALID_EMOTIONS_9 = {'Trust', 'Anticipation', 'Joy', 'Disgust', 'Fear', 'Sadness', 'Anger', 'Surprise', 'Neutral'}
@@ -92,17 +92,42 @@ def _parse_json_response(text, expected_n):
     return clean[:expected_n]
 
 
+def _load_api_keys():
+    """Muat daftar API key Gemini dari .env / environment untuk rotasi otomatis."""
+    candidates = []
+    env_file = os.path.join(PROJECT_ROOT, '.env')
+    if os.path.exists(env_file):
+        try:
+            from dotenv import dotenv_values
+            vals = dotenv_values(env_file)
+            for k in ['GEMINI_API_KEY'] + [f'GEMINI_API_KEY_{i}' for i in range(2, 16)] + ['GOOGLE_API_KEY']:
+                v = str(vals.get(k) or '').strip()
+                if v:
+                    candidates.append(v)
+        except Exception:
+            pass
+    for k in ['GEMINI_API_KEY'] + [f'GEMINI_API_KEY_{i}' for i in range(2, 16)] + ['GOOGLE_API_KEY']:
+        v = str(os.environ.get(k) or '').strip()
+        if v:
+            candidates.append(v)
+    seen = set()
+    return [x for x in candidates if not (x in seen or seen.add(x))]
+
+
 def main():
-    api_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
-    if not api_key:
-        raise RuntimeError("Set environment variable GEMINI_API_KEY terlebih dahulu sebelum menjalankan anotasi Gemini.")
+    api_keys = _load_api_keys()
+    if not api_keys:
+        raise RuntimeError("Set environment variable GEMINI_API_KEY di .env atau environment terlebih dahulu.")
 
     # pyrefly: ignore [missing-import]
     from google import genai
-    client = genai.Client(api_key=api_key)
+    clients = [genai.Client(api_key=k) for k in api_keys]
+    dead_clients = set()
 
     print("=" * 70)
     print(f"🤖 ANOTASI GOLD STANDARD GEMINI API — {PROJECT_TITLE}")
+    print(f"   Model utama : {MODELS}")
+    print(f"   API Keys    : {len(clients)} key rotasi aktif")
     print("=" * 70)
 
     df = pd.read_csv(INPUT_PATH)
@@ -112,6 +137,7 @@ def main():
 
     batches = [df.iloc[i:i + BATCH_SIZE] for i in range(0, len(df), BATCH_SIZE)]
     t0 = time.time()
+    fallback_count = 0
 
     for bn, bdf in enumerate(batches):
         if bn in done:
@@ -123,9 +149,12 @@ def main():
         prompt_str = PROMPT.format(domain=PROJECT_TITLE, texts=texts_block)
         batch_res = None
         for model_name in MODELS:
-            for attempt in range(2):
+            for k_offset in range(len(clients)):
+                c_idx = (bn + k_offset) % len(clients)
+                if c_idx in dead_clients:
+                    continue
                 try:
-                    resp = client.models.generate_content(
+                    resp = clients[c_idx].models.generate_content(
                         model=model_name,
                         contents=prompt_str,
                         config={'temperature': 0.1, 'max_output_tokens': 2048},
@@ -134,14 +163,22 @@ def main():
                     if batch_res:
                         break
                 except Exception as e:
-                    if '429' in str(e) or '503' in str(e):
-                        time.sleep(4 * (attempt + 1))
-                    else:
+                    err_u = str(e).upper()
+                    if '401' in err_u or '403' in err_u or 'API_KEY_INVALID' in err_u:
+                        dead_clients.add(c_idx)
+                    elif '429' in err_u or '503' in err_u or 'QUOTA' in err_u:
+                        if 'PER_DAY' in err_u or 'DAILY' in err_u:
+                            dead_clients.add(c_idx)
+                        time.sleep(1.5)
+                    elif '404' in err_u or 'NOT_FOUND' in err_u:
                         break
+                    else:
+                        time.sleep(0.5)
             if batch_res:
                 break
 
         if not batch_res:
+            fallback_count += len(bdf)
             batch_res = [{"idx": i, "sentiment": "Netral", "emotion": "Neutral", "confidence": 0.0, "reason": "fallback"} for i in range(len(bdf))]
 
         for i, (di, row) in enumerate(bdf.iterrows()):

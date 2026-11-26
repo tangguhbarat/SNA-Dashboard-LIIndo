@@ -150,12 +150,12 @@ SARCASM_PATTERNS = [
     r'\b(?:keren|hebat|mantap|bagus)\s+(?:banget+|bgt+|bet|sekali)\b.*?\b(?:diselesaikannya|diselesainnya|dikerjakannya|dikerjainnya|nanganinnya|penanganannya|kerjanya)\s+(?:lama|lelet|lambat|parah|molor)\b',
     r'\b(?:masa|kok)\b.*?\b(?:hal\s+sepele|masalah\s+sepele|gini\s+aja|gitu\s+aja|kaya\s+gitu|kaya\s+gini)\b.*?\b(?:lama|lelet|lambat|ga\s+becus|gak\s+becus|ga\s+bisa|gak\s+bisa|berlarut|mangkrak|molor)\b',
     r'(?:keren|hebat|mantap)\s+(?:banget+|bgt+|sekali)\b.*?\b(?:baru\s+(?:seminggu|sebulan|beberapa\s+hari)|belum\s+setahun)\b.*?\b(?:udah|sudah)\s+(?:rusak|bolong|hancur|ambruk|retak|jebol)\b',
-    # 0b. Pujian semu kontras / sindiran peningkatan (makin berguna/hebat/mantap tapi disusul keracunan/korban/ga becus)
-    r'(?:makin|semakin)?\s*(?:berguna|bermanfaat|hebat|keren|mantap|bagus|sukses).*?(?:keracunan|diare|masuk\s+rs|mual|muntah|mati|korban|ga\s+becus|gak\s+becus|tidak\s+becus|korupsi|bancakan|nilep)',
+    # 0b. Pujian semu kontras / sindiran peningkatan (wajib word boundary \b agar 'nikmati'/'silaturahmi' tidak cocok)
+    r'(?:makin|semakin)?\s*\b(?:berguna|bermanfaat|hebat|keren|mantap|bagus|sukses)\b.*?\b(?:keracunan|diare|masuk\s+rs|mual|muntah|mati|tewas|ga\s+becus|gak\s+becus|tidak\s+becus|korupsi|bancakan|nilep)\b',
     # 1. Pujian semu + Realitas bahaya/korupsi/bencana/keracunan (dengan tanda baca apa pun)
-    r'(?:berguna|bermanfaat|hebat|keren|mantap|bagus|berkah)\s+(?:banget+|bgt+|sekali)[!.,?\s]+.*?(?:buat|untuk)\s+(?:bikin|buat)?\s*(?:keracunan|masuk\s+rs|mual|muntah|diare|mati|korban|bancakan|nilep|korupsi|bagi-bagi|vendor\s+nakal|pemborosan|utang|tekor|rusak|ancur|hancur)',
+    r'\b(?:berguna|bermanfaat|hebat|keren|mantap|bagus|berkah)\s+(?:banget+|bgt+|sekali)\b[!.,?\s]+.*?(?:buat|untuk)\s+(?:bikin|buat)?\s*\b(?:keracunan|masuk\s+rs|mual|muntah|diare|mati|tewas|bancakan|nilep|korupsi|bagi-bagi|vendor\s+nakal|pemborosan|utang|tekor|rusak|ancur|hancur)\b',
     # 2. Pujian semu + bantahan realitas (tapi bohong/boong, tapi kenyataannya, tapi basi/ulat)
-    r'(?:berguna|bermanfaat|hebat|keren|mantap|bagus|enak)\s+(?:banget+|bgt+|sekali)[!.,?\s]+.*?(?:tapi|padahal|kenyataannya|faktanya|nyatanya)\s+.*?(?:bohong|boong|basi|busuk|ulat|cacing|racun|keracunan|rusak|ancur|hancur|bancakan|korup|zonk|sampah)',
+    r'\b(?:berguna|bermanfaat|hebat|keren|mantap|bagus|enak)\s+(?:banget+|bgt+|sekali)\b[!.,?\s]+.*?(?:tapi|padahal|kenyataannya|faktanya|nyatanya)\s+.*?\b(?:bohong|boong|basi|busuk|ulat|cacing|racun|keracunan|rusak|ancur|hancur|bancakan|korup|zonk|sampah)\b',
     # 3. Keracunan / Bencana yang dibungkus kata seru pujian di awal kalimat
     r'(?:woi+|woy+|anjir|njir|gila)\s+.*?(?:berguna|bermanfaat|hebat|mantap|keren).*?(?:keracunan|bancakan|masuk\s+rs|opname|korup|nilep|basi|ulat)',
     # 4. Saking bergunanya / saking bagusnya
@@ -323,16 +323,16 @@ def classify_caps_intent(raw_text, text_lower):
 
     # C. Cek Sinyal Pujian Antusias / Dukungan Nyata dalam Huruf Besar
     has_praise_keywords = bool(
-        re.search(r'\b(?:suka\s+banget|suka\s+bgt|cinta\s+banget|keren\s+banget|keren\s+bgt|mantap\s+banget|mantap\s+bgt|enak\s+banget|enak\s+bgt|asli\s+cozy|cozy\s+banget|nyaman\s+banget|adem\s+banget|terima\s+kasih\s+banyak|makasih\s+banyak|alhamdulillah|juara\s+banget|top\s+banget|free\s+coffee|gratis\s+kopi|sukses\s+selalu|maju\s+terus|bangga\s+banget)\b', text_lower)
+        re.search(r'\b(?:luar\s+biasa|alhamdulillah|masya\s*allah|selamat|sukses|bravo|keren|mantap|hebat|bangga|juara|top|suka\s+banget|suka\s+bgt|cinta\s+banget|terima\s+kasih|makasih)\b', text_lower)
     )
     has_complaint_context = bool(
-        re.search(r'\b(?:tapi|namun|sayang|sayangnya|kecewa|sayang\s+sekali|mati|kotor|panas|bau|galak|rusak|payah|bobrok|lelet|lambat|bocor)\b', text_lower)
+        re.search(r'\b(?:tapi|namun|sayang|sayangnya|kecewa|sayang\s+sekali|mati|kotor|panas|bau|galak|rusak|payah|bobrok|lelet|lambat|bocor|ricuh|kisruh|suap|korupsi|skandal|gagal|tolak)\b', text_lower)
     )
     if has_praise_keywords and not has_complaint_context:
         return 'ENTHUSIASTIC_PRAISE', 'caps_pujian_antusias'
 
-    # D. Jika ada tanda baca repetitif kemarahan (!!, ???) tanpa indikator positif -> Kemarahan
-    if re.search(r'[!?]{2,}', raw_text) and not has_praise_keywords:
+    # D. Tanda baca repetitif + indikator keluhan eksplisit -> Kemarahan (bukan berita antusias/promosi)
+    if re.search(r'[!?]{2,}', raw_text) and has_complaint_context and not has_praise_keywords:
         return 'SARCASM_ANGER', 'caps_kemarahan'
 
     return 'NORMAL', 'huruf_biasa'
@@ -392,10 +392,17 @@ def correct_sentiment(text, current_sentiment, current_score=0.0):
             is_pure_info = True
             break
             
-    # Pengecualian: jika breaking news tapi isinya keracunan / korban / tuntutan henti -> tetap negatif!
-    has_disaster_casualty = any(w in text_lower for w in ['keracunan', 'hilang ingatan', 'tuntutan', 'korban', 'dirawat', 'hospitalized', 'poisoned', 'hentikan'])
+    # Pengecualian: jika breaking news tapi isinya keracunan / korban jiwa non-bantuan / tuntutan henti -> tetap negatif!
+    has_disaster_casualty = any(re.search(rf'\b{w}\b', text_lower) for w in ['keracunan', 'hilang ingatan', 'dirawat', 'hospitalized', 'poisoned'])
+    is_charity_relief = bool(
+        re.search(r'\b(?:baznas|lazismu|lazisnu|nu\s+care|zakat|infak|sedekah|bantuan|santunan|donasi|salurkan)\b', text_lower)
+        and re.search(r'\b(?:bantu|atasi|mengatasi|salurkan|ringankan|peduli|evakuasi|diresmikan)\b', text_lower)
+        and not _has_profanity(text_lower)
+    )
     if is_pure_info and not has_disaster_casualty and not _has_profanity(text_lower):
         return 'Netral', 1, 0.0, 'info_faktual_netral'
+    if is_charity_relief and not re.search(r'\b(?:korupsi|suap|tilep|fiktif|bohong|penipuan|bobrok|gagal)\b', text_lower):
+        return 'Positif', 2, 0.72, 'aksi_filantropi_kemanusiaan'
 
     # 0b. CEK KONTEN DOMESTIK / MEME NON-KEBIJAKAN
     # Konten #parenting atau mainan anak → netralkan jika tidak mengandung umpatan

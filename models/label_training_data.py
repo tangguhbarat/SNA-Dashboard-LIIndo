@@ -40,12 +40,24 @@ NEGATIVE_LEXICON = {
     'buruk', 'gagal', 'rusak', 'ambrol', 'hancur', 'kecewa', 'rugi', 'korupsi',
     'bancakan', 'curang', 'bohong', 'palsu', 'maling', 'konflik', 'pecah', 'ricuh',
     'kisruh', 'polemik', 'kontroversi', 'parah', 'krisis', 'marah', 'sesat', 'bobrok',
-    'bodoh', 'sengsara', 'beban', 'masalah', 'cacat', 'pencitraan', 'rugikan',
-    'penipuan', 'manipulasi', 'menolak', 'tolak', 'kritik', 'protes', 'salah',
-    'amburadul', 'merusak', 'gaduh', 'bubar', 'bubarkan', 'penyelewengan', 'politisasi'
+    'bodoh', 'sengsara', 'permasalahan', 'bermasalah', 'cacat', 'pencitraan', 'rugikan',
+    'penipuan', 'manipulasi', 'menolak', 'tolak', 'kritik', 'protes', 'bersalah',
+    'kesalahan', 'menyalahkan', 'disalahkan', 'amburadul', 'merusak', 'gaduh', 'bubar',
+    'bubarkan', 'penyelewengan', 'politisasi', 'skandal', 'suap', 'korup', 'fitnah',
+    'kacau', 'zalim', 'dzalim', 'boikot'
 }
 
-NEGATION_WORDS = {'tidak', 'tak', 'bukan', 'jangan', 'belum', 'gak', 'ga', 'nggak', 'tdk', 'kurang'}
+NEGATION_WORDS = {'tidak', 'tak', 'bukan', 'jangan', 'belum', 'gak', 'ga', 'nggak', 'tdk', 'kurang', 'tanpa'}
+
+# Masking frasa idiom / konteks mitigasi / berita netral agar tidak memicu false-negative
+IDIOM_AND_MITIGATION_RE = re.compile(
+    r'\b(?:salah\s+(?:satu(?:nya)?|seorang)|'
+    r'(?:tidak|tak|gak|ga|nggak|tdk|bukan|tanpa)\s+(?:ada\s+)?masalah|'
+    r'(?:atasi|mengatasi|tangani|menangani|penanganan|bantu|membantu|salurkan|menyalurkan|'
+    r'santunan|donasi|peduli|evakuasi|pulihkan|pemulihan|cegah|mencegah|anti[\s-]?)\s+(?:\w+\s+){0,4}'
+    r'(?:krisis|bencana|banjir|gempa|longsor|korban|masalah|korupsi|konflik|kemiskinan))\b',
+    re.I
+)
 
 try:
     from src.sentiment_corrector import correct_sentiment
@@ -56,12 +68,15 @@ except Exception:
 def rule_based_sentiment_scorer(text):
     """
     Menghitung skor sentimen berbasis leksikon kontekstual, negasi, & guardrail sarkasme.
+    Menormalkan frasa idiom ('salah satu', 'tidak masalah') serta konteks mitigasi kemanusiaan
+    agar teks objektif/filantropi tidak terlabeli Negatif palsu.
     Return: 0 (Negatif), 1 (Netral), 2 (Positif)
     """
     if not isinstance(text, str) or not text.strip():
         return 1
 
-    words = re.findall(r'\b\w+\b', text.lower())
+    text_cleaned = IDIOM_AND_MITIGATION_RE.sub(' __netral_ctx__ ', text.lower())
+    words = re.findall(r'\b\w+\b', text_cleaned)
     if not words:
         return 1
 
@@ -71,19 +86,22 @@ def rule_based_sentiment_scorer(text):
         is_neg = (i > 0 and words[i - 1] in NEGATION_WORDS) or (i > 1 and words[i - 2] in NEGATION_WORDS)
         if w in POSITIVE_LEXICON:
             if is_neg:
-                neg_score += 1.5
+                neg_score += 1.2
             else:
                 pos_score += 1.0
         elif w in NEGATIVE_LEXICON:
             if is_neg:
                 pos_score += 0.8
             else:
-                neg_score += 1.5
+                neg_score += 1.2
 
     diff = pos_score - neg_score
-    if diff >= 1.0:
+    # Untuk teks panjang (>=45 kata, umumnya berita/esai), butuh bukti leksikon lebih kuat (>=2 kata)
+    min_neg_diff = -1.5 if len(words) >= 45 else -1.0
+    min_pos_diff = 1.2 if len(words) >= 45 else 1.0
+    if diff >= min_pos_diff:
         raw_sent, raw_pol = 'Positif', 0.65
-    elif diff <= -1.0:
+    elif diff <= min_neg_diff:
         raw_sent, raw_pol = 'Negatif', -0.65
     else:
         raw_sent, raw_pol = 'Netral', 0.0
@@ -124,11 +142,15 @@ def prepare_labeled_dataset(sample_size=30000):
 
     df['label'] = df['cleaned_content'].map(rule_based_sentiment_scorer)
 
-    # Integrasikan Gold Standard jika tersedia
+    # Integrasikan Gold Standard jika tersedia (abaikan baris fallback)
     if os.path.exists(GOLD_PATH):
         try:
             gold_df = pd.read_csv(GOLD_PATH)
-            if 'cleaned_content' in gold_df.columns and 'sentiment_label' in gold_df.columns:
+            if 'gemini_reason' in gold_df.columns:
+                gold_df = gold_df[gold_df['gemini_reason'].astype(str).str.lower() != 'fallback']
+            if 'gemini_confidence' in gold_df.columns:
+                gold_df = gold_df[pd.to_numeric(gold_df['gemini_confidence'], errors='coerce').fillna(0.8) > 0.1]
+            if not gold_df.empty and 'cleaned_content' in gold_df.columns and 'sentiment_label' in gold_df.columns:
                 gold_map = dict(zip(gold_df['cleaned_content'].astype(str), gold_df['sentiment_label'].astype(int)))
                 matched = df['cleaned_content'].isin(gold_map)
                 df.loc[matched, 'label'] = df.loc[matched, 'cleaned_content'].map(gold_map)

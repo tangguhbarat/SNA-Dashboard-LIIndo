@@ -239,7 +239,9 @@ def _load_main_data_cached(cache_key: str):
     if target_file:
         if target_file.endswith('.parquet'):
             try:
+                # pyrefly: ignore [missing-import]
                 import pyarrow as pa
+                # pyrefly: ignore [missing-import]
                 import pyarrow.parquet as pq
                 avail = set(pq.ParquetFile(target_file).schema_arrow.names)
                 read_cols = [c for c in _KEEP_PARQUET_COLS if c in avail]
