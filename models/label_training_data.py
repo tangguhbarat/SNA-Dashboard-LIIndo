@@ -33,7 +33,8 @@ POSITIVE_LEXICON = {
     'berkualitas', 'amanah', 'bangga', 'solid', 'kompak', 'khidmat', 'peduli', 'santun',
     'damai', 'sejuk', 'rukun', 'inspiratif', 'maju', 'tumbuh', 'harapan', 'terbukti', 'layak',
     'adil', 'merata', 'beres', 'tuntas', 'positif', 'puas', 'juara', 'menyejahterakan',
-    'terobosan', 'efisien', 'transparan', 'semangat', 'berdaya', 'maslahat', 'istiqomah'
+    'terobosan', 'efisien', 'transparan', 'semangat', 'berdaya', 'maslahat', 'istiqomah',
+    'amien', 'aamiin', 'amin', 'tersenyum', 'khusyuk', 'penuh cinta'
 }
 
 NEGATIVE_LEXICON = {

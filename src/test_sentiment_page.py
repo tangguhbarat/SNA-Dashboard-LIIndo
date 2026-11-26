@@ -63,6 +63,7 @@ POSITIVE_TERMS = {
     'terobosan': 2.8, 'efisien': 2.5, 'efisiensi': 2.5, 'solusi': 2.5, 'solutif': 2.8,
     'semangat': 2.0, 'berdaya': 2.2, 'optimal': 2.2, 'top': 2.2, 'jos': 2.2, 'joss': 2.2,
     'berkah': 2.5, 'setuju': 2.0, 'pro': 2.0, 'pro rakyat': 2.8, 'juara': 2.5,
+    'amien': 2.2, 'aamiin': 2.2, 'amin': 1.8, 'tersenyum': 1.8, 'khusyuk': 2.2, 'berdoa': 1.8,
     'cerdas': 2.5, 'mencerdaskan': 2.8, 'mencerdaskan bangsa': 3.2, 'mencerdaskan rakyat': 3.0
 }
 

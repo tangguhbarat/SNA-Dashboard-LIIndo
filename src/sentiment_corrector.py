@@ -491,6 +491,18 @@ def correct_sentiment(text, current_sentiment, current_score=0.0):
     if has_pos:
         pos_signals += 2
         reasons.append(f'positif_kuat({pos_p})')
+
+    # 3b. Cek Doa Tulus & Harapan Kepemimpinan (LII — tanpa kritik/umpatan/kasus suap)
+    has_sincere_prayer = bool(
+        re.search(r'\bsemoga\b.*?\b(?:amien|aamiin|amiin|amin|lancar|sukses|berkah|dirahmati|amanah|terbaik|menjadi\s+(?:rois|rais|ketua))\b', text_lower)
+        or re.search(r'\b(?:hati\s+yang\s+penuh\s+cinta|terima\s+kasih,\s*yai|khusyuk|tersenyum)\b', text_lower)
+    )
+    has_criticism_noise = bool(
+        re.search(r'\b(?:korupsi|suap|riswah|skandal|ricuh|kisruh|tolak|bubarkan|bobrok|munafik|menipu|ditipu|gagal|hancur)\b', text_lower)
+    )
+    if has_sincere_prayer and not has_criticism_noise and not _has_profanity(text_lower):
+        pos_signals += 2
+        reasons.append('doa_harapan_tulus_lii')
     
     # 4. Umpatan (bobot 3 - mutlak negatif jika bukan pembelaan kebijakan)
     if _has_profanity(text_lower):
