@@ -209,7 +209,21 @@ def _apply_fast_lii_sentiment_guardrail(df: pd.DataFrame) -> None:
         | t_neg.str.contains(r'\b(?:luar\s+biasa|alhamdulillah|ucapan\s+terima\s+kasih)\b', regex=True, na=False)
     )
 
-    flip_pos_mask = (~has_severe_bad) & (prayer_or_warm | charity_or_praise)
+    has_hard_scandal_or_irony = t_neg.str.contains(
+        r'\b(?:ajg|anjg|anjing|bangsat|bajingan|brengsek|tolol|bodoh|goblok|goblog|idiot|bego|dungu|keparat|kampret|jancok|jancuk|asu|bgst|biadab|bedebah|sialan|'
+        r'ironi\s+nu|kian\s+jauh\s+dari\s+cerminan|politik\s+uang|dugaan\s+suap|korupsi|korup|suap|riswah|skandal|usut\s+tuntas|pungli|penyelewengan|'
+        r'saling\s+dorong|berlangsung\s+ricuh|tolak\s+hasil|bubar|bubarkan|bobrok|munafik|pengkhianat|sesat|fitnah|curang|maling|gadungan)\b',
+        regex=True, na=False
+    )
+    ulama_ethic_or_harmony = (~is_bereavement) & (~has_hard_scandal_or_irony) & t_neg.str.contains(
+        r'\b(?:beri\s+keteladanan|pesan\s+etik(?:\s+yang\s+kuat)?|amanah\s+keilmuan|mengajarkan\s+etika\s+kekuasaan|'
+        r'ingatkan\s+pidato\s+gus\s+dur|pesan\s+gus\s+dur|wasiat\s+gus\s+dur|dawuh\s+gus\s+dur|'
+        r'sungguh\s+adem|menyejukkan\s+hati|pemandangan\s+keakraban|keakraban\s+antara\s+dua\s+tokoh|'
+        r'penuh\s+ketawadhuan|bentuk\s+tawadhu)\b',
+        regex=True, na=False
+    )
+
+    flip_pos_mask = ((~has_severe_bad) & (prayer_or_warm | charity_or_praise)) | ulama_ethic_or_harmony
     flip_net_mask = (~has_bad) & (~flip_pos_mask) & t_neg.str.contains(
         r'\bsalah\s+(?:satu(?:nya)?|seorang)\b', regex=True, na=False
     )

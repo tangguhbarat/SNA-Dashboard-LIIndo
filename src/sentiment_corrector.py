@@ -503,6 +503,28 @@ def correct_sentiment(text, current_sentiment, current_score=0.0):
     if has_sincere_prayer and not has_criticism_noise and not _has_profanity(text_lower):
         pos_signals += 2
         reasons.append('doa_harapan_tulus_lii')
+
+    # 3c. Cek Keteladanan Etik Ulama, Wasiat Gus Dur & Kesejukan Tokoh (LII)
+    has_ulama_ethic = bool(
+        re.search(
+            r'\b(?:beri\s+keteladanan|pesan\s+etik(?:\s+yang\s+kuat)?|amanah\s+keilmuan|mengajarkan\s+etika\s+kekuasaan|'
+            r'ingatkan\s+pidato\s+gus\s+dur|pesan\s+gus\s+dur|wasiat\s+gus\s+dur|dawuh\s+gus\s+dur|'
+            r'tradisi\s+keilmuan\s+pesantren|otoritas\s+moral\s+ulama|menjaga\s+manhaj|'
+            r'sungguh\s+adem|menyejukkan\s+hati|pemandangan\s+keakraban|keakraban\s+antara\s+dua\s+tokoh|'
+            r'penuh\s+ketawadhuan|bentuk\s+tawadhu)\b',
+            text_lower
+        )
+    )
+    has_hard_scandal = bool(
+        re.search(
+            r'\b(?:ironi\s+nu|kian\s+jauh\s+dari\s+cerminan|politik\s+uang|dugaan\s+suap|korupsi|suap|riswah|skandal|'
+            r'usut\s+tuntas|pungli|penyelewengan|saling\s+dorong|berlangsung\s+ricuh|tolak\s+hasil|bubarkan|bobrok|munafik|pengkhianat|sesat|gadungan)\b',
+            text_lower
+        )
+    )
+    if has_ulama_ethic and not has_hard_scandal and not _has_profanity(text_lower):
+        pos_signals += 4
+        reasons.append('keteladanan_etik_dan_wasiat_ulama_lii')
     
     # 4. Umpatan (bobot 3 - mutlak negatif jika bukan pembelaan kebijakan)
     if _has_profanity(text_lower):
@@ -723,7 +745,7 @@ def align_emotion_valence_9class(text, predicted_sentiment, raw_emotion):
             'manfaat', 'mencerdaskan bangsa'
         ]
         if raw_emo in ['Anger', 'Disgust', 'Sadness', 'Fear'] or (raw_emo == 'Neutral' and any(w in text_l for w in positive_affirm_words)):
-            if any(re.search(pat, text_l) for pat in PRO_POLICY_DEFENSE_PATTERNS) or any(w in text_l for w in ['dukung', 'percaya', 'kawal', 'yakin', 'amanah', 'hebat', 'harapan', 'terima kasih', 'bantuan', 'baik', 'berguna', 'manfaat', 'mencerdaskan', 'cerdas']):
+            if any(re.search(pat, text_l) for pat in PRO_POLICY_DEFENSE_PATTERNS) or any(w in text_l for w in ['dukung', 'percaya', 'kawal', 'yakin', 'amanah', 'hebat', 'harapan', 'terima kasih', 'bantuan', 'baik', 'berguna', 'manfaat', 'mencerdaskan', 'cerdas', 'keteladanan', 'pesan etik', 'etika', 'tawadhu', 'kezuhudan', 'pesantren', 'gus dur', 'ulama', 'keakraban', 'menyejukkan', 'adem']):
                 return 'Trust'
             if any(w in text_l for w in ['mirip', 'wow', 'elit', 'keren', 'gila', 'mantap', 'banget', 'senang', 'bagus']):
                 return 'Joy'
