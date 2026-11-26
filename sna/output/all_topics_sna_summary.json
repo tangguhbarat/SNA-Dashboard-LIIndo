@@ -10,7 +10,7 @@
       "out_degree": 1226,
       "sentiment": "Positif",
       "emotion": "Trust",
-      "nss": 64.85,
+      "nss": 72.49,
       "platform": "Twitter",
       "engagement": 245761
     },
@@ -20,8 +20,8 @@
       "in_degree": 804,
       "out_degree": 159,
       "sentiment": "Positif",
-      "emotion": "Joy",
-      "nss": 77.78,
+      "emotion": "Anticipation",
+      "nss": 72.22,
       "platform": "Instagram",
       "engagement": 51637
     },
@@ -31,8 +31,8 @@
       "in_degree": 781,
       "out_degree": 41,
       "sentiment": "Positif",
-      "emotion": "Trust",
-      "nss": 59.46,
+      "emotion": "Anticipation",
+      "nss": 62.16,
       "platform": "Threads",
       "engagement": 3725
     },
@@ -43,7 +43,7 @@
       "out_degree": 124,
       "sentiment": "Netral",
       "emotion": "Neutral",
-      "nss": 4.43,
+      "nss": 8.52,
       "platform": "Twitter",
       "engagement": 5700
     },
@@ -54,7 +54,7 @@
       "out_degree": 28,
       "sentiment": "Positif",
       "emotion": "Anticipation",
-      "nss": 54.55,
+      "nss": 72.73,
       "platform": "Threads",
       "engagement": 1399
     },
@@ -64,8 +64,8 @@
       "in_degree": 377,
       "out_degree": 0,
       "sentiment": "Positif",
-      "emotion": "Joy",
-      "nss": 90.19,
+      "emotion": "Anticipation",
+      "nss": 92.84,
       "platform": "Mentioned",
       "engagement": 0
     },
@@ -75,8 +75,8 @@
       "in_degree": 284,
       "out_degree": 29,
       "sentiment": "Positif",
-      "emotion": "Trust",
-      "nss": 36.36,
+      "emotion": "Anticipation",
+      "nss": 52.73,
       "platform": "Facebook",
       "engagement": 11758
     },
@@ -85,9 +85,9 @@
       "user": "lensamu",
       "in_degree": 250,
       "out_degree": 170,
-      "sentiment": "Positif",
+      "sentiment": "Netral",
       "emotion": "Neutral",
-      "nss": 46.48,
+      "nss": 28.52,
       "platform": "TikTok",
       "engagement": 1174602
     },
@@ -97,8 +97,8 @@
       "in_degree": 235,
       "out_degree": 53,
       "sentiment": "Positif",
-      "emotion": "Trust",
-      "nss": 47.06,
+      "emotion": "Anticipation",
+      "nss": 51.47,
       "platform": "Twitter",
       "engagement": 68201
     },
@@ -109,7 +109,7 @@
       "out_degree": 73,
       "sentiment": "Netral",
       "emotion": "Neutral",
-      "nss": 10.71,
+      "nss": 16.43,
       "platform": "Threads",
       "engagement": 308897
     },
@@ -119,8 +119,8 @@
       "in_degree": 171,
       "out_degree": 0,
       "sentiment": "Positif",
-      "emotion": "Joy",
-      "nss": 53.8,
+      "emotion": "Trust",
+      "nss": 50.88,
       "platform": "Mentioned",
       "engagement": 0
     },
@@ -129,9 +129,9 @@
       "user": "taufick_hidayatulloh",
       "in_degree": 167,
       "out_degree": 6,
-      "sentiment": "Positif",
+      "sentiment": "Netral",
       "emotion": "Anticipation",
-      "nss": 8.0,
+      "nss": 28.0,
       "platform": "Facebook",
       "engagement": 4955
     },
@@ -140,9 +140,9 @@
       "user": "badanamilzakat",
       "in_degree": 162,
       "out_degree": 37,
-      "sentiment": "Positif",
+      "sentiment": "Netral",
       "emotion": "Trust",
-      "nss": 56.41,
+      "nss": 43.59,
       "platform": "Facebook",
       "engagement": 2129
     },
@@ -151,9 +151,9 @@
       "user": "gmail.com",
       "in_degree": 146,
       "out_degree": 0,
-      "sentiment": "Positif",
-      "emotion": "Trust",
-      "nss": 45.89,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 41.1,
       "platform": "Mentioned",
       "engagement": 0
     },
@@ -164,7 +164,7 @@
       "out_degree": 0,
       "sentiment": "Positif",
       "emotion": "Joy",
-      "nss": 35.2,
+      "nss": 56.0,
       "platform": "Mentioned",
       "engagement": 0
     },
@@ -175,7 +175,7 @@
       "out_degree": 44,
       "sentiment": "Netral",
       "emotion": "Neutral",
-      "nss": 6.03,
+      "nss": 13.04,
       "platform": "Twitter",
       "engagement": 180834
     },
@@ -186,7 +186,7 @@
       "out_degree": 61,
       "sentiment": "Netral",
       "emotion": "Neutral",
-      "nss": 11.64,
+      "nss": 14.18,
       "platform": "Twitter",
       "engagement": 10285
     },
@@ -197,7 +197,7 @@
       "out_degree": 0,
       "sentiment": "Netral",
       "emotion": "Neutral",
-      "nss": -23.28,
+      "nss": -10.93,
       "platform": "Twitter",
       "engagement": 217
     },
@@ -208,7 +208,7 @@
       "out_degree": 15,
       "sentiment": "Positif",
       "emotion": "Trust",
-      "nss": 51.85,
+      "nss": 74.07,
       "platform": "Facebook",
       "engagement": 5084
     },
@@ -218,8 +218,8 @@
       "in_degree": 92,
       "out_degree": 9,
       "sentiment": "Netral",
-      "emotion": "Neutral",
-      "nss": 15.52,
+      "emotion": "Anticipation",
+      "nss": 20.69,
       "platform": "Facebook",
       "engagement": 10906
     }

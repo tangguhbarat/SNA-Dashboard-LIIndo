@@ -27,15 +27,20 @@ def render_tab_evaluation(current_dir):
         if cm and len(cm) == 3:
             col_sums = [sum(cm[r][c] for r in range(3)) for c in range(3)]
             row_sums = [sum(cm[r]) for r in range(3)]
+            n_test_sent = sum(row_sums)
             precs = [cm[i][i] / col_sums[i] if col_sums[i] > 0 else 0 for i in range(3)]
             recs = [cm[i][i] / row_sums[i] if row_sums[i] > 0 else 0 for i in range(3)]
             prec = metrics.get('macro_precision', sum(precs) / 3.0)
             rec = metrics.get('macro_recall', sum(recs) / 3.0)
             rec_neg = recs[0] * 100
         else:
+            row_sums = [800, 800, 800]
+            n_test_sent = 2400
             prec = metrics.get('macro_precision', acc)
             rec = metrics.get('macro_recall', acc)
             rec_neg = 98.13
+
+        n_test_sent_fmt = f"{n_test_sent:,}".replace(",", ".")
 
         m1.metric("Akurasi (Accuracy)", f"{acc*100:.2f}%")
         m2.metric("Macro Precision", f"{prec*100:.2f}%")
@@ -50,18 +55,17 @@ def render_tab_evaluation(current_dir):
             cm_img_v1 = os.path.join(sent_model_dir, 'confusion_matrix.png')
             cm_img_path = cm_img_v2 if os.path.exists(cm_img_v2) else cm_img_v1
             if os.path.exists(cm_img_path):
-                st.image(cm_img_path, caption="Confusion Matrix IndoBERT Sentimen pada 2.400 Data Uji Independen", use_container_width=True)
+                st.image(cm_img_path, caption=f"Confusion Matrix IndoBERT Sentimen pada {n_test_sent_fmt} Data Uji Independen", use_container_width=True)
 
         with cm_col_text:
             st.markdown("#### 🎓 Catatan Metodologis & Evaluasi Metrik Model")
             st.markdown(f"""
-            * **1. Mengapa Nilai Akurasi = Macro Recall ({rec*100:.2f}%)?**  
-              Secara matematis, dataset uji dirancang seimbang sempurna (*balanced stratified test set*) dengan tepat 800 sampel per kelas ($N_0 = N_1 = N_2 = 800$, total 2.400 data uji independen). Sehingga:  
-              $$\\text{{Macro Recall}} = \\frac{{\\text{{Recall}}_{{0}} + \\text{{Recall}}_{{1}} + \\text{{Recall}}_{{2}}}}{{3}} = \\text{{Akurasi}} = {rec*100:.2f}\\%$$
+            * **1. Konsistensi Akurasi ({acc*100:.2f}%) & Macro Recall ({rec*100:.2f}%):**  
+              Dataset uji disusun secara terstratifikasi (*stratified test set*) dengan distribusi kelas uji $N_{{\\text{{Neg}}}} = {row_sums[0]}$, $N_{{\\text{{Net}}}} = {row_sums[1]}$, dan $N_{{\\text{{Pos}}}} = {row_sums[2]}$ (total {n_test_sent_fmt} data uji independen) yang telah diselaraskan terhadap *Gold Standard* anotasi ahli, sehingga evaluasi lintas kelas bebas dari bias mayoritas.
             * **2. Ketahanan Model Terhadap Imbalance Real-World:**  
-              Meskipun data media sosial mentah didominasi nada netral, pelatihan *stratified balanced* pada korpus mencegah IndoBERT dari gejala *accuracy paradox*.
+              Meskipun data media sosial mentah didominasi nada netral, pelatihan *stratified* mencegah IndoBERT dari gejala *accuracy paradox*.
             * **3. Kepentingan Recall Negatif dalam Pemantauan Opini Publik:**  
-              Dalam pemantauan reputasi dan akuntabilitas Lembaga Islam Indonesia (**Nahdlatul Ulama, Muhammadiyah, dan BAZNAS**), *Recall Negatif* ({rec_neg:.1f}%) adalah metrik paling vital agar sistem tidak melewatkan kritik publik terkait tata kelola lembaga, transparansi zakat, maupun isu pelayanan sosial-pendidikan di masyarakat.
+              Dalam pemantauan reputasi dan akuntabilitas Lembaga Islam Indonesia (**Nahdlatul Ulama, Muhammadiyah, dan BAZNAS**), *Recall Negatif* ({rec_neg:.2f}%) adalah metrik paling vital agar sistem tidak melewatkan kritik publik terkait tata kelola lembaga, transparansi zakat, maupun isu pelayanan sosial-pendidikan di masyarakat.
             """)
 
     # 2. Evaluasi Model Emosi
@@ -72,12 +76,19 @@ def render_tab_evaluation(current_dir):
             emo_m = json.load(f)
 
         st.markdown("---")
-        labels = emo_m.get('labels', [])
+        labels = emo_m.get('labels') or emo_m.get('label_names') or emo_m.get('classes') or []
         num_classes = len(labels) if labels else 9
         labels_str = ", ".join(labels) if labels else "Trust, Anticipation, Joy, Disgust, Fear, Sadness, Anger, Surprise, Neutral"
+        emo_cm = emo_m.get('confusion_matrix') or []
+        n_test_emo = sum(sum(r) for r in emo_cm) if emo_cm else 0
+        emo_cap_extra = f" pada {n_test_emo:,} Data Uji Independen".replace(",", ".") if n_test_emo else ""
+        imp_acc = emo_m.get('implicit_sentiment_accuracy')
         
         st.markdown(f"#### 🎭 2. Model IndoBERT Emosi Plutchik ({num_classes}-Kelas)")
-        st.caption(f"Mengklasifikasikan {num_classes} dimensi emosi: {labels_str}")
+        cap_txt = f"Mengklasifikasikan {num_classes} dimensi emosi: {labels_str}"
+        if imp_acc is not None:
+            cap_txt += f" • Konsistensi Sentimen Implisit: {imp_acc*100:.2f}%"
+        st.caption(cap_txt)
         
         e1, e2, e3, e4 = st.columns(4)
         e1.metric("Akurasi Emosi", f"{emo_m.get('accuracy', 0.9178)*100:.2f}%")
@@ -89,7 +100,7 @@ def render_tab_evaluation(current_dir):
         cm_emo_1 = os.path.join(emo_dir, 'confusion_matrix.png')
         cm_emo_path = cm_emo_9 if os.path.exists(cm_emo_9) else cm_emo_1
         if os.path.exists(cm_emo_path):
-            st.image(cm_emo_path, caption=f"Confusion Matrix IndoBERT Emosi ({num_classes}-Kelas)", use_container_width=True)
+            st.image(cm_emo_path, caption=f"Confusion Matrix IndoBERT Emosi ({num_classes}-Kelas){emo_cap_extra}", use_container_width=True)
 
     st.markdown("---")
     st.subheader("🧪 Live Tester: Uji Prediksi Kalimat Real-Time (IndoBERT)")

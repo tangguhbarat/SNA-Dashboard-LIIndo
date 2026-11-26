@@ -1,26 +1,26 @@
 {
   "model_name": "indobenchmark/indobert-base-p1",
-  "accuracy": 0.9257937923653229,
-  "test_accuracy": 0.9257937923653229,
-  "macro_precision": 0.9253337149974888,
-  "macro_recall": 0.9249422997094229,
-  "macro_f1": 0.9250110834176644,
-  "weighted_f1": 0.9257473445271626,
+  "accuracy": 0.9527896995708155,
+  "test_accuracy": 0.9527896995708155,
+  "macro_precision": 0.9524627553986073,
+  "macro_recall": 0.953198342214328,
+  "macro_f1": 0.9528030625929921,
+  "weighted_f1": 0.9527599697550735,
   "confusion_matrix": [
     [
-      733,
-      35,
-      35
+      538,
+      18,
+      7
     ],
     [
-      39,
-      914,
-      47
+      20,
+      940,
+      40
     ],
     [
+      8,
       28,
-      24,
-      948
+      964
     ]
   ],
   "label_names": [

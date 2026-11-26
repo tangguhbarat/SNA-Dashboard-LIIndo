@@ -10,7 +10,7 @@
       "out_degree": 107,
       "sentiment": "Netral",
       "emotion": "Neutral",
-      "nss": 4.27,
+      "nss": 8.36,
       "platform": "Twitter",
       "engagement": 5673
     },
@@ -19,9 +19,9 @@
       "user": "lensamu",
       "in_degree": 252,
       "out_degree": 156,
-      "sentiment": "Positif",
+      "sentiment": "Netral",
       "emotion": "Neutral",
-      "nss": 45.22,
+      "nss": 26.84,
       "platform": "TikTok",
       "engagement": 1154589
     },
@@ -31,8 +31,8 @@
       "in_degree": 129,
       "out_degree": 13,
       "sentiment": "Positif",
-      "emotion": "Trust",
-      "nss": 48.0,
+      "emotion": "Joy",
+      "nss": 76.0,
       "platform": "Facebook",
       "engagement": 5067
     },
@@ -43,7 +43,7 @@
       "out_degree": 35,
       "sentiment": "Netral",
       "emotion": "Neutral",
-      "nss": 9.76,
+      "nss": 21.95,
       "platform": "Threads",
       "engagement": 323307
     },
@@ -54,7 +54,7 @@
       "out_degree": 49,
       "sentiment": "Netral",
       "emotion": "Neutral",
-      "nss": 10.78,
+      "nss": 13.01,
       "platform": "Twitter",
       "engagement": 10217
     },
@@ -64,7 +64,7 @@
       "in_degree": 101,
       "out_degree": 17,
       "sentiment": "Netral",
-      "emotion": "Trust",
+      "emotion": "Neutral",
       "nss": 31.82,
       "platform": "Facebook",
       "engagement": 7057
@@ -75,8 +75,8 @@
       "in_degree": 98,
       "out_degree": 5,
       "sentiment": "Netral",
-      "emotion": "Neutral",
-      "nss": 15.52,
+      "emotion": "Anticipation",
+      "nss": 20.69,
       "platform": "Facebook",
       "engagement": 10906
     },
@@ -87,7 +87,7 @@
       "out_degree": 0,
       "sentiment": "Netral",
       "emotion": "Neutral",
-      "nss": -28.79,
+      "nss": -7.58,
       "platform": "Mentioned",
       "engagement": 0
     },
@@ -98,12 +98,23 @@
       "out_degree": 2,
       "sentiment": "Positif",
       "emotion": "Joy",
-      "nss": 33.33,
+      "nss": 100.0,
       "platform": "Facebook",
       "engagement": 105
     },
     {
       "rank": 10,
+      "user": "gmail.com",
+      "in_degree": 53,
+      "out_degree": 0,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 24.53,
+      "platform": "Mentioned",
+      "engagement": 0
+    },
+    {
+      "rank": 11,
       "user": "paudaisyiyah.nongsa",
       "in_degree": 53,
       "out_degree": 4,
@@ -112,17 +123,6 @@
       "nss": 100.0,
       "platform": "Facebook",
       "engagement": 169
-    },
-    {
-      "rank": 11,
-      "user": "gmail.com",
-      "in_degree": 53,
-      "out_degree": 0,
-      "sentiment": "Positif",
-      "emotion": "Neutral",
-      "nss": 39.62,
-      "platform": "Mentioned",
-      "engagement": 0
     },
     {
       "rank": 12,
@@ -137,6 +137,17 @@
     },
     {
       "rank": 13,
+      "user": "muhammadiyahkudus",
+      "in_degree": 50,
+      "out_degree": 6,
+      "sentiment": "Positif",
+      "emotion": "Joy",
+      "nss": 50.0,
+      "platform": "Threads",
+      "engagement": 1134
+    },
+    {
+      "rank": 14,
       "user": "info_purbalingga",
       "in_degree": 50,
       "out_degree": 0,
@@ -145,17 +156,6 @@
       "nss": 0.0,
       "platform": "Facebook",
       "engagement": 0
-    },
-    {
-      "rank": 14,
-      "user": "muhammadiyahkudus",
-      "in_degree": 50,
-      "out_degree": 6,
-      "sentiment": "Positif",
-      "emotion": "Joy",
-      "nss": 66.67,
-      "platform": "Threads",
-      "engagement": 1134
     },
     {
       "rank": 15,
@@ -173,55 +173,55 @@
       "user": "muhammadiyah_jateng",
       "in_degree": 44,
       "out_degree": 1,
-      "sentiment": "Positif",
+      "sentiment": "Netral",
       "emotion": "Neutral",
-      "nss": 25.0,
+      "nss": 8.33,
       "platform": "Facebook",
       "engagement": 1416
     },
     {
       "rank": 17,
-      "user": "sejarah_islam",
-      "in_degree": 43,
-      "out_degree": 0,
-      "sentiment": "Positif",
-      "emotion": "Joy",
-      "nss": 100.0,
-      "platform": "Facebook",
-      "engagement": 7
-    },
-    {
-      "rank": 18,
       "user": "umyogya",
       "in_degree": 43,
       "out_degree": 18,
-      "sentiment": "Positif",
-      "emotion": "Trust",
-      "nss": 100.0,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 44.44,
       "platform": "Threads",
       "engagement": 61359
+    },
+    {
+      "rank": 18,
+      "user": "sejarah_islam",
+      "in_degree": 43,
+      "out_degree": 0,
+      "sentiment": "Netral",
+      "emotion": "Joy",
+      "nss": 0.0,
+      "platform": "Facebook",
+      "engagement": 7
     },
     {
       "rank": 19,
       "user": "smpmuh3medan",
       "in_degree": 41,
       "out_degree": 2,
-      "sentiment": "Negatif",
-      "emotion": "Anger",
-      "nss": -100.0,
+      "sentiment": "Positif",
+      "emotion": "Anticipation",
+      "nss": 100.0,
       "platform": "Instagram",
       "engagement": 149
     },
     {
       "rank": 20,
-      "user": "ninin_karlina",
+      "user": "majelis_diktilitbang_pp_muhammadiyah",
       "in_degree": 40,
-      "out_degree": 1,
+      "out_degree": 0,
       "sentiment": "Netral",
-      "emotion": "Sadness",
-      "nss": 33.33,
+      "emotion": "Neutral",
+      "nss": 25.0,
       "platform": "Facebook",
-      "engagement": 638
+      "engagement": 270
     }
   ]
 }
