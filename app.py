@@ -70,10 +70,12 @@ from src.mh_weekly_report import (
     render_slide_10_special_issue_1,
     render_slide_11_special_issue_2,
     render_slide_12_special_issue_3,
+    render_slide_12_disaster_response_kemenpu,
     render_slide_13_bot_organic_audit,
     render_slide_14_intelligence_projections,
     render_slide_stakeholder_mapping,
     render_slide_framing_analysis,
+    render_slide_sentiment_search,
     render_slide_15_chapter_3,
     render_slide_16_daily_nov15,
     render_slide_17_daily_nov16,
@@ -466,45 +468,50 @@ with st.sidebar:
     # Apply filters
     df_filtered = filter_dataset(df_raw, selected_topic=selected_topic, selected_platform=selected_platform, start_date=start_d, end_date=end_d)
 
-    # Load Real Evaluation Metrics (Sentimen & Emosi)
+    @st.cache_data(show_spinner=False, max_entries=16)
+    def _cached_unique_authors(_df_f, _sig):
+        return int(_df_f['author'].nunique()) if len(_df_f) > 0 and 'author' in _df_f.columns else 0
+
+    @st.cache_data(show_spinner=False, max_entries=4)
+    def _cached_eval_metrics(sent_file, emo_file):
+        a_s, f_s, p_s, r_s = 0.9133, 0.9137, 0.9150, 0.9133
+        a_e, f_e = 0.9178, 0.9174
+        if os.path.exists(sent_file):
+            try:
+                with open(sent_file, 'r', encoding='utf-8') as f:
+                    s_data = json.load(f)
+                    a_s = s_data.get('accuracy', a_s)
+                    f_s = s_data.get('macro_f1', f_s)
+                    cm = s_data.get('confusion_matrix')
+                    if cm and len(cm) == 3:
+                        col_sums = [sum(cm[r][c] for r in range(3)) for c in range(3)]
+                        row_sums = [sum(cm[r]) for r in range(3)]
+                        precs = [cm[i][i] / col_sums[i] if col_sums[i] > 0 else 0 for i in range(3)]
+                        recs = [cm[i][i] / row_sums[i] if row_sums[i] > 0 else 0 for i in range(3)]
+                        p_s = sum(precs) / 3.0
+                        r_s = sum(recs) / 3.0
+            except Exception:
+                pass
+        if os.path.exists(emo_file):
+            try:
+                with open(emo_file, 'r', encoding='utf-8') as f:
+                    e_data = json.load(f)
+                    a_e = e_data.get('accuracy', a_e)
+                    f_e = e_data.get('macro_f1', f_e)
+            except Exception:
+                pass
+        return a_s, f_s, p_s, r_s, a_e, f_e
+
     sent_v2_dir = os.path.join(str(current_dir), 'models', 'best_indobert_sentiment_v2')
     sent_v1_dir = os.path.join(str(current_dir), 'models', 'best_indobert_sentiment')
     sent_model_dir = sent_v2_dir if os.path.exists(sent_v2_dir) else sent_v1_dir
     sent_metrics_file = os.path.join(sent_model_dir, 'evaluation_metrics.json')
     emo_metrics_file = os.path.join(str(current_dir), 'models', 'best_indobert_emotion', 'evaluation_metrics.json')
-
-    acc_sent, f1_sent, prec_sent, rec_sent = 0.9133, 0.9137, 0.9150, 0.9133
-    acc_emo, f1_emo = 0.9178, 0.9174
-
-    if os.path.exists(sent_metrics_file):
-        try:
-            with open(sent_metrics_file, 'r', encoding='utf-8') as f:
-                s_data = json.load(f)
-                acc_sent = s_data.get('accuracy', acc_sent)
-                f1_sent = s_data.get('macro_f1', f1_sent)
-                cm = s_data.get('confusion_matrix')
-                if cm and len(cm) == 3:
-                    col_sums = [sum(cm[r][c] for r in range(3)) for c in range(3)]
-                    row_sums = [sum(cm[r]) for r in range(3)]
-                    precs = [cm[i][i] / col_sums[i] if col_sums[i] > 0 else 0 for i in range(3)]
-                    recs = [cm[i][i] / row_sums[i] if row_sums[i] > 0 else 0 for i in range(3)]
-                    prec_sent = sum(precs) / 3.0
-                    rec_sent = sum(recs) / 3.0
-        except Exception:
-            pass
-
-    if os.path.exists(emo_metrics_file):
-        try:
-            with open(emo_metrics_file, 'r', encoding='utf-8') as f:
-                e_data = json.load(f)
-                acc_emo = e_data.get('accuracy', acc_emo)
-                f1_emo = e_data.get('macro_f1', f1_emo)
-        except Exception:
-            pass
+    acc_sent, f1_sent, prec_sent, rec_sent, acc_emo, f1_emo = _cached_eval_metrics(sent_metrics_file, emo_metrics_file)
 
     st.markdown("---")
     st.markdown("### Status Korpus & Model")
-    unique_authors = df_filtered['author'].nunique() if len(df_filtered) > 0 and 'author' in df_filtered.columns else 0
+    unique_authors = _cached_unique_authors(df_filtered, df_filtered.attrs.get('cache_sig'))
     render_html(f"""
     <div style="background:#FFFFFF; border:1px solid #E2E8F0; border-radius:8px; padding:12px 14px; box-shadow:0 1px 2px rgba(0,0,0,0.03);">
         <div style="font-size:11.5px; line-height:1.75; color:#334155;">
@@ -527,9 +534,6 @@ with st.sidebar:
     st.link_button("Terms of Service", "/?page=terms", icon=":material/gavel:", use_container_width=True)
     st.link_button("Privacy Policy", "/?page=privacy", icon=":material/policy:", use_container_width=True)
     st.caption("Riset Opini Publik & SNA • Lembaga Islam Indonesia (LII)")
-
-# Calculate Core KPIs
-kpis = calculate_kpis(df_filtered)
 
 # -------------------------------------------------------------
 # MAIN CONTENT DISPATCHER (HANYA 3 MODE TAMPILAN)
@@ -572,6 +576,8 @@ if "Format Laporan Harian" in view_mode:
             "Slide 14: Rekomendasi Intelijen - Proyeksi 7 Hari": render_slide_14_intelligence_projections,
             "Suplemen 1: Pemetaan Pemangku Kepentingan (Stakeholder Matrix)": render_slide_stakeholder_mapping,
             "Suplemen 2: Analisis Pembingkaian Robert Entman (Framing Analysis)": render_slide_framing_analysis,
+            "Suplemen 3: Rekap Khusus Aksi Kemanusiaan & Tanggap Bencana LII": render_slide_12_disaster_response_kemenpu,
+            "Suplemen 4: Pencarian Sentimen & Eksplorasi Aspek": render_slide_sentiment_search,
         },
         "Bab 3: Tindakan Strategis (The Action)": {
             "Slide 15: Pembuka Bab 3 (The Action)": render_slide_15_chapter_3,
@@ -719,6 +725,11 @@ elif "Cockpit Analisis" in view_mode or "Evaluasi Model" in view_mode:
     # ---------------------------------------------------------
     # MODE 2: COCKPIT ANALISIS & EVALUASI MODEL
     # ---------------------------------------------------------
+    @st.cache_data(show_spinner=False, max_entries=16)
+    def _calc_kpis_cached(_df_f, _sig):
+        return calculate_kpis(_df_f)
+
+    kpis = _calc_kpis_cached(df_filtered, df_filtered.attrs.get('cache_sig'))
     tabs = st.tabs([
         "Ringkasan Eksekutif",
         "Analisis Sentimen & Daerah",

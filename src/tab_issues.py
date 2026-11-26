@@ -71,11 +71,12 @@ def render_tab_issues(df_filtered):
         col_sent = 'sentiment_name' if 'sentiment_name' in df_filtered.columns else 'predicted_sentiment'
         df_neg_issues = df_filtered[df_filtered[col_sent] == 'Negatif'] if col_sent in df_filtered.columns else df_filtered
 
-        # Ekstraksi kategori isu dominan
-        from src.tab_sentiment_drilldown import extract_issue_category, get_issue_solution
+        from src.tab_sentiment_drilldown import classify_regions_and_issues_series, get_issue_solution
         if 'issue_category' not in df_neg_issues.columns:
             df_neg_issues = df_neg_issues.copy()
-            df_neg_issues['issue_category'] = df_neg_issues['cleaned_content'].fillna(df_neg_issues.get('raw_content', '')).apply(extract_issue_category)
+            txt_n = (df_neg_issues['cleaned_content'] if 'cleaned_content' in df_neg_issues.columns else df_neg_issues.get('raw_content', pd.Series('', index=df_neg_issues.index))).fillna('')
+            _, iss_n = classify_regions_and_issues_series(txt_n)
+            df_neg_issues['issue_category'] = iss_n
 
         top_neg_issues = df_neg_issues['issue_category'].value_counts()
         if not top_neg_issues.empty:

@@ -94,17 +94,17 @@ def calculate_framing_entman(df):
     if total == 0:
         return {}
 
-    text_lower = df['cleaned_content'].str.lower()
+    text_lower = df['cleaned_content'].fillna('').astype(str).str.lower()
 
-    infra_kw = ['bangun', 'gedung', 'konstruksi', 'sekolah', 'ruang', 'fasilitas', 'bantuan', 'proyek', 'sarana']
-    tata_kelola_kw = ['anggaran', 'biaya', 'korupsi', 'dprd', 'pejabat', 'menteri', 'dana', 'mutu', 'kualitas', 'tender']
-    masalah_kw = ['ambrol', 'rusak', 'bocor', 'lambat', 'gagal', 'keluhan', 'roboh', 'basi', 'keracunan', 'terlantar']
-    solusi_kw = ['perbaiki', 'tindak', 'evaluasi', 'inspeksi', 'satgas', 'tuntaskan', 'sanksi', 'prioritas', 'pengawasan']
+    infra_pat = 'bangun|gedung|konstruksi|sekolah|ruang|fasilitas|bantuan|proyek|sarana'
+    tata_kelola_pat = 'anggaran|biaya|korupsi|dprd|pejabat|menteri|dana|mutu|kualitas|tender'
+    masalah_pat = 'ambrol|rusak|bocor|lambat|gagal|keluhan|roboh|basi|keracunan|terlantar'
+    solusi_pat = 'perbaiki|tindak|evaluasi|inspeksi|satgas|tuntaskan|sanksi|prioritas|pengawasan'
 
-    c_infra = text_lower.apply(lambda x: any(k in x for k in infra_kw)).sum()
-    c_kelola = text_lower.apply(lambda x: any(k in x for k in tata_kelola_kw)).sum()
-    c_masalah = text_lower.apply(lambda x: any(k in x for k in masalah_kw)).sum()
-    c_solusi = text_lower.apply(lambda x: any(k in x for k in solusi_kw)).sum()
+    c_infra = int(text_lower.str.contains(infra_pat, regex=True, na=False).sum())
+    c_kelola = int(text_lower.str.contains(tata_kelola_pat, regex=True, na=False).sum())
+    c_masalah = int(text_lower.str.contains(masalah_pat, regex=True, na=False).sum())
+    c_solusi = int(text_lower.str.contains(solusi_pat, regex=True, na=False).sum())
 
     return {
         'problem_definition': {

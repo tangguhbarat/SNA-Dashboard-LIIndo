@@ -6,6 +6,31 @@ import pandas as pd
 import streamlit.components.v1 as components_v1
 from src.sna_engine import build_sna_network, generate_pyvis_html, export_gephi_gexf, get_network_metrics
 
+
+@st.cache_data(show_spinner=False, max_entries=12)
+def _build_sna_bundle_cached(_df, _cache_key, target_topic, target_plat, sna_max_nodes, sna_mode, current_dir):
+    G = build_sna_network(
+        _df,
+        max_nodes=sna_max_nodes,
+        topic_filter=target_topic,
+        platform_filter=target_plat,
+        mode=sna_mode
+    )
+    net_metrics = get_network_metrics(G)
+    html_graph = generate_pyvis_html(G, height="600px", mode=sna_mode)
+    gexf_bytes = None
+    try:
+        gexf_path = os.path.join(str(current_dir), "sna", "output", f"{target_topic}_{target_plat}_{sna_mode}_network.gexf")
+        os.makedirs(os.path.dirname(gexf_path), exist_ok=True)
+        res = export_gephi_gexf(G, gexf_path)
+        if res and os.path.exists(gexf_path):
+            with open(gexf_path, "rb") as fg:
+                gexf_bytes = fg.read()
+    except Exception:
+        gexf_bytes = None
+    return net_metrics, html_graph, gexf_bytes
+
+
 def render_tab_sna(df_filtered, selected_topic, selected_platform, sna_max_nodes, current_dir):
     st.subheader("🌐 Social Network Analysis (SNA) Interaktif")
     st.markdown("""
@@ -37,15 +62,11 @@ def render_tab_sna(df_filtered, selected_topic, selected_platform, sna_max_nodes
     target_plat = selected_platform if sna_platform_choice == "Platform Terpilih Saat Ini" else ("Semua" if sna_platform_choice == "Semua Platform" else sna_platform_choice)
     sna_mode = "emotion" if sna_dimension == "SNA By Emotions" else "sentiment"
 
+    base_sig = df_filtered.attrs.get('cache_sig', len(df_filtered)) if df_filtered is not None else 0
     with st.spinner("Membangun struktur topologi graf SNA..."):
-        G = build_sna_network(
-            df_filtered,
-            max_nodes=sna_max_nodes,
-            topic_filter=target_topic,
-            platform_filter=target_plat,
-            mode=sna_mode
+        net_metrics, html_graph, gexf_bytes = _build_sna_bundle_cached(
+            df_filtered, base_sig, target_topic, target_plat, sna_max_nodes, sna_mode, str(current_dir)
         )
-        net_metrics = get_network_metrics(G)
 
     m_col1, m_col2, m_col3, m_col4 = st.columns(4)
     m_col1.metric("Total Node (Aktor)", f"{net_metrics['nodes']:,}")
@@ -76,7 +97,6 @@ def render_tab_sna(df_filtered, selected_topic, selected_platform, sna_max_nodes
         </div>
         """, unsafe_allow_html=True)
 
-    html_graph = generate_pyvis_html(G, height="600px", mode=sna_mode)
     components_v1.html(html_graph, height=620, scrolling=False)
 
     st.markdown("---")
@@ -112,19 +132,13 @@ def render_tab_sna(df_filtered, selected_topic, selected_platform, sna_max_nodes
         st.dataframe(pd.DataFrame(bw_table), use_container_width=True)
 
     st.markdown("---")
-    try:
-        gexf_path = os.path.join(current_dir, "sna", "output", f"{target_topic}_{target_plat}_{sna_mode}_network.gexf")
-        os.makedirs(os.path.dirname(gexf_path), exist_ok=True)
-        res = export_gephi_gexf(G, gexf_path)
-        
-        if res and os.path.exists(gexf_path):
-            with open(gexf_path, "rb") as f_gexf:
-                st.download_button(
-                    label="Unduh File Graf Gephi (.GEXF) untuk Analisis Lanjutan di Gephi",
-                    data=f_gexf,
-                    file_name=f"{target_topic}_{target_plat}_{sna_mode}_sna.gexf",
-                    mime="application/xml",
-                    icon=":material/download:"
-                )
-    except Exception as e:
-        st.info("File ekspor Gephi (.GEXF) disiapkan saat diminta.")
+    if gexf_bytes:
+        st.download_button(
+            label="Unduh File Graf Gephi (.GEXF) untuk Analisis Lanjutan di Gephi",
+            data=gexf_bytes,
+            file_name=f"{target_topic}_{target_plat}_{sna_mode}_sna.gexf",
+            mime="application/xml",
+            icon=":material/download:"
+        )
+    else:
+        st.info("File ekspor Gephi (.GEXF) tidak tersedia untuk subset filter ini.")

@@ -1,4 +1,6 @@
 # pyrefly: ignore[missing-import]
+import streamlit as st
+# pyrefly: ignore[missing-import]
 import plotly.express as px
 # pyrefly: ignore[missing-import]
 import plotly.graph_objects as go
@@ -101,6 +103,24 @@ STOPWORDS_ID = {
 }
 
 
+def _df_sig(df, *extras):
+    """Lightweight O(1) cache key for DataFrame without hashing 138k rows."""
+    if df is None:
+        return (0, *extras)
+    try:
+        sig = df.attrs.get('cache_sig')
+        if sig is not None:
+            return (sig, *extras)
+    except Exception:
+        pass
+    n = len(df)
+    if n == 0:
+        return (0, *extras)
+    d0 = str(df['date_str'].iloc[0]) if 'date_str' in df.columns else ''
+    d1 = str(df['date_str'].iloc[-1]) if 'date_str' in df.columns else ''
+    return (n, d0, d1, int(df.index[0]), int(df.index[-1]), *extras)
+
+
 def _base_layout(height=320, **kwargs):
     layout = dict(
         paper_bgcolor='rgba(0,0,0,0)',
@@ -124,6 +144,12 @@ def _base_layout(height=320, **kwargs):
 # 1. OVERALL SENTIMENT DONUT + NSS
 # ======================================================================
 def plot_sentiment_donut(df, nss_score):
+    return _plot_sentiment_donut_cached(df, _df_sig(df, nss_score), nss_score)
+
+
+@st.cache_data(show_spinner=False, max_entries=16)
+def _plot_sentiment_donut_cached(_df, _sig, nss_score):
+    df = _df
     # Sentimen Publik/Warganet: Memisahkan Berita Daring (News) agar sejalan dengan KPI sentimen warganet
     if len(df) > 0 and 'platform' in df.columns and (df['platform'] != 'News').any() and (df['platform'] == 'News').any():
         df_sent = df[df['platform'] != 'News']
@@ -164,7 +190,12 @@ def plot_sentiment_donut(df, nss_score):
 # 2. MENTIONS TREND BY SENTIMENT (Stacked Bar + 7D MA)
 # ======================================================================
 def plot_mentions_trend_sentiment(df):
-    daily = df.groupby(['date_str', 'sentiment_name']).size().unstack(fill_value=0).reset_index()
+    return _plot_mentions_trend_sentiment_cached(df, _df_sig(df))
+
+
+@st.cache_data(show_spinner=False, max_entries=16)
+def _plot_mentions_trend_sentiment_cached(_df, _sig):
+    daily = _df.groupby(['date_str', 'sentiment_name'], observed=True).size().unstack(fill_value=0).reset_index()
     daily['date'] = pd.to_datetime(daily['date_str'])
     daily = daily.sort_values('date')
 
@@ -193,12 +224,17 @@ def plot_mentions_trend_sentiment(df):
 # 3. MENTIONS TREND BY CHANNEL
 # ======================================================================
 def plot_mentions_trend_channel(df):
-    daily = df.groupby(['date_str', 'platform']).size().unstack(fill_value=0).reset_index()
+    return _plot_mentions_trend_channel_cached(df, _df_sig(df))
+
+
+@st.cache_data(show_spinner=False, max_entries=16)
+def _plot_mentions_trend_channel_cached(_df, _sig):
+    daily = _df.groupby(['date_str', 'platform'], observed=True).size().unstack(fill_value=0).reset_index()
     daily['date'] = pd.to_datetime(daily['date_str'])
     daily = daily.sort_values('date')
 
     fig = go.Figure()
-    for plat in sorted(df['platform'].unique()):
+    for plat in sorted(_df['platform'].astype(str).unique()):
         if plat in daily.columns:
             color = PLATFORM_COLORS.get(plat, '#64748B')
             fig.add_trace(go.Scatter(
@@ -216,13 +252,18 @@ def plot_mentions_trend_channel(df):
 # 4. MENTIONS TREND BY EMOTIONS
 # ======================================================================
 def plot_mentions_trend_emotion(df):
-    daily = df.groupby(['date_str', 'emotion']).size().unstack(fill_value=0).reset_index()
+    return _plot_mentions_trend_emotion_cached(df, _df_sig(df))
+
+
+@st.cache_data(show_spinner=False, max_entries=16)
+def _plot_mentions_trend_emotion_cached(_df, _sig):
+    daily = _df.groupby(['date_str', 'emotion'], observed=True).size().unstack(fill_value=0).reset_index()
     daily['date'] = pd.to_datetime(daily['date_str'])
     daily = daily.sort_values('date')
 
     fig = go.Figure()
-    for emo in ['Senang', 'Sedih', 'Marah', 'Takut', 'Terkejut', 'Jijik', 'Netral']:
-        if emo in daily.columns:
+    for emo in ['Senang', 'Sedih', 'Marah', 'Takut', 'Terkejut', 'Jijik', 'Netral', 'Trust', 'Anticipation', 'Joy', 'Disgust', 'Fear', 'Sadness', 'Anger', 'Surprise', 'Neutral']:
+        if emo in daily.columns and daily[emo].sum() > 0:
             color = EMOTION_COLORS.get(emo, '#64748B')
             fig.add_trace(go.Bar(x=daily['date'], y=daily[emo], name=emo, marker_color=color))
 
@@ -234,7 +275,12 @@ def plot_mentions_trend_emotion(df):
 # 5. PLATFORM SENTIMENT BARS (horizontal)
 # ======================================================================
 def plot_platform_sentiment_bars(df):
-    plat_sent = df.groupby(['platform', 'sentiment_name']).size().unstack(fill_value=0)
+    return _plot_platform_sentiment_bars_cached(df, _df_sig(df))
+
+
+@st.cache_data(show_spinner=False, max_entries=16)
+def _plot_platform_sentiment_bars_cached(_df, _sig):
+    plat_sent = _df.groupby(['platform', 'sentiment_name'], observed=True).size().unstack(fill_value=0)
     for col in ['Positif', 'Netral', 'Negatif']:
         if col not in plat_sent.columns:
             plat_sent[col] = 0
@@ -256,7 +302,12 @@ def plot_platform_sentiment_bars(df):
 # 6. SENTIMENT PER PLATFORM DONUT (for individual platform pages)
 # ======================================================================
 def plot_platform_sentiment_donut(df, platform_name):
-    sub = df[df['platform'] == platform_name]
+    return _plot_platform_sentiment_donut_cached(df, _df_sig(df, platform_name), platform_name)
+
+
+@st.cache_data(show_spinner=False, max_entries=32)
+def _plot_platform_sentiment_donut_cached(_df, _sig, platform_name):
+    sub = _df[_df['platform'] == platform_name]
     counts = sub['sentiment_name'].value_counts()
     pos = counts.get('Positif', 0)
     net = counts.get('Netral', 0)
@@ -292,7 +343,12 @@ def plot_platform_sentiment_donut(df, platform_name):
 # 7. EMOTION ANALYSIS (Pie + Bar)
 # ======================================================================
 def plot_emotion_distribution(df):
-    emo_counts = df['emotion'].value_counts()
+    return _plot_emotion_distribution_cached(df, _df_sig(df))
+
+
+@st.cache_data(show_spinner=False, max_entries=16)
+def _plot_emotion_distribution_cached(_df, _sig):
+    emo_counts = _df['emotion'].value_counts()
     colors_list = [EMOTION_COLORS.get(e, '#64748B') for e in emo_counts.index]
 
     fig = go.Figure(data=[go.Pie(
@@ -309,7 +365,12 @@ def plot_emotion_distribution(df):
 
 
 def plot_emotion_by_platform(df):
-    cross = pd.crosstab(df['platform'], df['emotion'])
+    return _plot_emotion_by_platform_cached(df, _df_sig(df))
+
+
+@st.cache_data(show_spinner=False, max_entries=16)
+def _plot_emotion_by_platform_cached(_df, _sig):
+    cross = pd.crosstab(_df['platform'], _df['emotion'])
     fig = go.Figure()
     all_emotions = [
         'Joy', 'Trust', 'Anticipation', 'Surprise', 'Neutral', 'Disgust', 'Fear', 'Sadness', 'Anger',
@@ -329,13 +390,19 @@ def plot_emotion_by_platform(df):
 # 8. EMOJI ANALYSIS
 # ======================================================================
 def plot_emoji_analysis(df):
+    return _plot_emoji_analysis_cached(df, _df_sig(df))
+
+
+@st.cache_data(show_spinner=False, max_entries=16)
+def _plot_emoji_analysis_cached(_df, _sig):
     all_emojis = []
-    if 'emojis_str' in df.columns:
-        for s in df['emojis_str'].dropna():
+    sample_df = _df.sample(min(20000, len(_df)), random_state=42) if len(_df) > 20000 else _df
+    if 'emojis_str' in sample_df.columns:
+        for s in sample_df['emojis_str'].dropna():
             if s:
                 all_emojis.extend(str(s).split())
-    elif 'emojis' in df.columns:
-        for elist in df['emojis']:
+    elif 'emojis' in sample_df.columns:
+        for elist in sample_df['emojis']:
             if isinstance(elist, list):
                 all_emojis.extend(elist)
 
@@ -363,11 +430,18 @@ def plot_emoji_analysis(df):
 # 9. TOP ISU EXTRACTION
 # ======================================================================
 def extract_top_issues(df, top_n=15):
-    from collections import Counter
+    return _extract_top_issues_cached(df, _df_sig(df, top_n), top_n)
 
+
+@st.cache_data(show_spinner=False, max_entries=16)
+def _extract_top_issues_cached(_df, _sig, top_n=15):
+    if len(_df) == 0:
+        return None
+    sample_s = _df['cleaned_content'].dropna().sample(min(15000, len(_df)), random_state=42) if len(_df) > 15000 else _df['cleaned_content'].dropna()
+    scale = max(1.0, len(_df) / max(1, len(sample_s)))
     all_terms = []
-    for text in df['cleaned_content'].dropna():
-        words = re.findall(r'\b[a-zA-Z]{4,}\b', text.lower())
+    for text in sample_s:
+        words = re.findall(r'\b[a-zA-Z]{4,}\b', str(text).lower())
         all_terms.extend([w for w in words if w not in STOPWORDS_ID])
 
     counter = Counter(all_terms).most_common(top_n)
@@ -375,7 +449,7 @@ def extract_top_issues(df, top_n=15):
         return None
 
     terms = [c[0] for c in counter]
-    freqs = [c[1] for c in counter]
+    freqs = [int(round(c[1] * scale)) for c in counter]
 
     fig = go.Figure(data=[go.Bar(
         y=terms[::-1], x=freqs[::-1],
@@ -392,27 +466,29 @@ def extract_top_issues(df, top_n=15):
 # 10. CROSS-PLATFORM ISSUE DIFFUSION
 # ======================================================================
 def plot_crossplatform_diffusion(df, top_n=8):
-    from collections import Counter
+    return _plot_crossplatform_diffusion_cached(df, _df_sig(df, top_n), top_n)
 
-    # Get top terms
+
+@st.cache_data(show_spinner=False, max_entries=16)
+def _plot_crossplatform_diffusion_cached(_df, _sig, top_n=8):
+    if len(_df) == 0:
+        return None
+    sample_s = _df['cleaned_content'].dropna().sample(min(15000, len(_df)), random_state=42) if len(_df) > 15000 else _df['cleaned_content'].dropna()
     all_terms = []
-    for text in df['cleaned_content'].dropna():
-        words = re.findall(r'\b[a-zA-Z]{4,}\b', text.lower())
+    for text in sample_s:
+        words = re.findall(r'\b[a-zA-Z]{4,}\b', str(text).lower())
         all_terms.extend([w for w in words if w not in STOPWORDS_ID])
     top_terms = [t[0] for t in Counter(all_terms).most_common(top_n)]
 
     if not top_terms:
         return None
 
-    platforms = sorted(df['platform'].unique())
+    platforms = sorted(_df['platform'].astype(str).unique())
+    plat_slices = {p: _df[_df['platform'] == p]['cleaned_content'].fillna('').astype(str).str.lower() for p in platforms}
     data_matrix = []
 
     for term in top_terms:
-        row = []
-        for plat in platforms:
-            sub = df[df['platform'] == plat]
-            count = sub['cleaned_content'].str.lower().str.contains(term, na=False).sum()
-            row.append(count)
+        row = [int(plat_slices[plat].str.contains(term, regex=False, na=False).sum()) for plat in platforms]
         data_matrix.append(row)
 
     fig = go.Figure(data=go.Heatmap(
@@ -433,20 +509,36 @@ def plot_crossplatform_diffusion(df, top_n=8):
 # 11. TOP INFLUENCERS PER PLATFORM
 # ======================================================================
 def get_top_influencers(df, platform, top_n=10, sort_by='total_engagement'):
-    sub = df[df['platform'] == platform]
+    return _get_top_influencers_cached(df, _df_sig(df, platform, top_n, sort_by), platform, top_n, sort_by)
+
+
+@st.cache_data(show_spinner=False, max_entries=32)
+def _get_top_influencers_cached(_df, _sig, platform, top_n=10, sort_by='total_engagement'):
+    sub = _df[_df['platform'] == platform]
     if len(sub) == 0:
         return pd.DataFrame()
 
-    influencers = sub.groupby('author').agg(
+    influencers = sub.groupby('author', observed=True).agg(
         total_posts=('cleaned_content', 'count'),
         total_engagement=('total_engagement', 'sum'),
         total_likes=('likes', 'sum'),
         total_views=('views', 'sum'),
         total_reach=('reach', 'sum'),
-        dominant_sentiment=('sentiment_name', lambda x: x.mode().iloc[0] if len(x) > 0 else 'Netral'),
     ).reset_index()
 
     influencers = influencers.sort_values(sort_by, ascending=False).head(top_n)
+    top_auths = set(influencers['author'].tolist())
+    sub_top = sub[sub['author'].isin(top_auths)]
+    if len(sub_top) > 0 and 'sentiment_name' in sub_top.columns:
+        dom_map = (
+            sub_top.groupby(['author', 'sentiment_name'], observed=True).size()
+            .unstack(fill_value=0)
+            .idxmax(axis=1)
+            .to_dict()
+        )
+        influencers['dominant_sentiment'] = influencers['author'].map(dom_map).fillna('Netral')
+    else:
+        influencers['dominant_sentiment'] = 'Netral'
     return influencers
 
 
@@ -492,7 +584,12 @@ def get_top_posts(df, platform, sort_col='total_engagement', top_n=5):
 # 13. NEWS SITE RANKING
 # ======================================================================
 def get_top_news_sites(df, top_n=15):
-    news = df[df['platform'] == 'News'].copy()
+    return _get_top_news_sites_cached(df, _df_sig(df, top_n), top_n)
+
+
+@st.cache_data(show_spinner=False, max_entries=16)
+def _get_top_news_sites_cached(_df, _sig, top_n=15):
+    news = _df[_df['platform'] == 'News']
     if len(news) == 0:
         return None
 
@@ -502,11 +599,11 @@ def get_top_news_sites(df, top_n=15):
             parsed = urllib.parse.urlparse(url)
             domain = parsed.netloc.replace('www.', '')
             return domain if domain else 'unknown'
-        except:
+        except Exception:
             return 'unknown'
 
-    news['domain'] = news['url'].apply(extract_domain)
-    domain_counts = news['domain'].value_counts().head(top_n).reset_index()
+    domains = news['url'].fillna('').astype(str).map(extract_domain)
+    domain_counts = domains.value_counts().head(top_n).reset_index()
     domain_counts.columns = ['Situs', 'Jumlah Berita']
 
     fig = go.Figure(data=[go.Bar(
@@ -526,17 +623,28 @@ def get_top_news_sites(df, top_n=15):
 # 14. HASHTAG & TERM ANALYSIS
 # ======================================================================
 def get_top_hashtags(df, top_n=20):
+    return _get_top_hashtags_cached(df, _df_sig(df, top_n), top_n)
+
+
+@st.cache_data(show_spinner=False, max_entries=16)
+def _get_top_hashtags_cached(_df, _sig, top_n=20):
+    if len(_df) == 0:
+        return None, []
+    sample_s = _df['raw_content'].dropna().sample(min(15000, len(_df)), random_state=42) if len(_df) > 15000 else _df['raw_content'].dropna()
+    scale = max(1.0, len(_df) / max(1, len(sample_s)))
     all_tags = []
-    for text in df['raw_content'].dropna():
-        tags = re.findall(r'#(\w+)', text)
-        all_tags.extend([t.lower() for t in tags if t.lower() not in STOPWORDS_ID])
+    for text in sample_s:
+        s_t = str(text)
+        if '#' in s_t:
+            tags = re.findall(r'#(\w+)', s_t)
+            all_tags.extend([t.lower() for t in tags if t.lower() not in STOPWORDS_ID])
 
     counter = Counter(all_tags).most_common(top_n)
     if not counter:
         return None, []
 
     tags = ['#' + c[0] for c in counter]
-    freqs = [c[1] for c in counter]
+    freqs = [int(round(c[1] * scale)) for c in counter]
 
     fig = go.Figure(data=[go.Bar(
         y=tags[::-1], x=freqs[::-1],
@@ -550,9 +658,18 @@ def get_top_hashtags(df, top_n=20):
 
 
 def get_top_terms(df, top_n=20):
+    return _get_top_terms_cached(df, _df_sig(df, top_n), top_n)
+
+
+@st.cache_data(show_spinner=False, max_entries=16)
+def _get_top_terms_cached(_df, _sig, top_n=20):
+    if len(_df) == 0:
+        return None, []
+    sample_s = _df['cleaned_content'].dropna().sample(min(15000, len(_df)), random_state=42) if len(_df) > 15000 else _df['cleaned_content'].dropna()
+    scale = max(1.0, len(_df) / max(1, len(sample_s)))
     all_terms = []
-    for text in df['cleaned_content'].dropna():
-        words = re.findall(r'\b[a-zA-Z]{4,}\b', text.lower())
+    for text in sample_s:
+        words = re.findall(r'\b[a-zA-Z]{4,}\b', str(text).lower())
         all_terms.extend([w for w in words if w not in STOPWORDS_ID])
 
     counter = Counter(all_terms).most_common(top_n)
@@ -560,7 +677,7 @@ def get_top_terms(df, top_n=20):
         return None, []
 
     terms = [c[0] for c in counter]
-    freqs = [c[1] for c in counter]
+    freqs = [int(round(c[1] * scale)) for c in counter]
 
     fig = go.Figure(data=[go.Bar(
         y=terms[::-1], x=freqs[::-1],
@@ -577,23 +694,29 @@ def get_top_terms(df, top_n=20):
 # 15. WORD CLOUDS (Dual: Frequency vs Reach)
 # ======================================================================
 def generate_wordcloud_base64(df, by='frequency', colormap='coolwarm'):
-    from src.data_loader import clean_pu_entities
+    return _generate_wordcloud_b64_cached(df, _df_sig(df, by, colormap), by, colormap)
+
+
+@st.cache_data(show_spinner=False, max_entries=24)
+def _generate_wordcloud_b64_cached(_df, _sig, by='frequency', colormap='coolwarm'):
+    from src.data_loader import clean_lii_entities
+    df = _df
     if by == 'reach':
-        high_reach = df[df['reach'] > df['reach'].median()]
+        high_reach = df[df['reach'] > df['reach'].median()] if len(df) > 0 else df
         text_source = high_reach if len(high_reach) > 100 else df
         raw_text = ' '.join(text_source['cleaned_content'].dropna().tolist()[:5000])
-        text = clean_pu_entities(raw_text)
+        text = clean_lii_entities(raw_text)
         colormap = 'winter'
     elif by == 'hashtag':
         all_tags = []
         for t in df['raw_content'].dropna().tolist()[:5000]:
             all_tags.extend(re.findall(r'#(\w+)', t))
         text = ' '.join([t.lower() for t in all_tags if t.lower() not in STOPWORDS_ID])
-        text = clean_pu_entities(text)
+        text = clean_lii_entities(text)
         colormap = 'plasma'
     else:
         raw_text = ' '.join(df['cleaned_content'].dropna().tolist()[:5000])
-        text = clean_pu_entities(raw_text)
+        text = clean_lii_entities(raw_text)
 
     if not text.strip():
         text = 'pendidikan pesantren zakat kemanusiaan beasiswa kesehatan moderasi umat sosial'
@@ -619,8 +742,13 @@ def generate_wordcloud_base64(df, by='frequency', colormap='coolwarm'):
 # 16. SENTIMENT TIMELINE PER PLATFORM
 # ======================================================================
 def plot_sentiment_timeline_platform(df, platform):
-    sub = df[df['platform'] == platform]
-    daily = sub.groupby(['date_str', 'sentiment_name']).size().unstack(fill_value=0).reset_index()
+    return _plot_sentiment_timeline_platform_cached(df, _df_sig(df, platform), platform)
+
+
+@st.cache_data(show_spinner=False, max_entries=32)
+def _plot_sentiment_timeline_platform_cached(_df, _sig, platform):
+    sub = _df[_df['platform'] == platform]
+    daily = sub.groupby(['date_str', 'sentiment_name'], observed=True).size().unstack(fill_value=0).reset_index()
     daily['date'] = pd.to_datetime(daily['date_str'])
     daily = daily.sort_values('date')
 

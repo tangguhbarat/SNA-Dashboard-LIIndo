@@ -1,0 +1,1812 @@
+<?xml version='1.0' encoding='utf-8'?>
+<gexf xmlns="http://www.gexf.net/1.2draft" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.gexf.net/1.2draft http://www.gexf.net/1.2draft/gexf.xsd" version="1.2">
+  <meta lastmodifieddate="2026-11-26">
+    <creator>NetworkX 3.6.1</creator>
+  </meta>
+  <graph defaultedgetype="directed" mode="static" name="">
+    <attributes mode="static" class="edge">
+      <attribute id="7" title="sentiment" type="string" />
+      <attribute id="8" title="emotion" type="string" />
+      <attribute id="9" title="platform" type="string" />
+    </attributes>
+    <attributes mode="static" class="node">
+      <attribute id="0" title="sentiment" type="string" />
+      <attribute id="1" title="emotion" type="string" />
+      <attribute id="2" title="color" type="string" />
+      <attribute id="3" title="in_degree" type="long" />
+      <attribute id="4" title="out_degree" type="long" />
+      <attribute id="5" title="betweenness" type="double" />
+      <attribute id="6" title="size" type="double" />
+    </attributes>
+    <nodes>
+      <node id="kang" label="kang">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Trust" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="0" />
+          <attvalue for="4" value="0" />
+          <attvalue for="5" value="0.0" />
+          <attvalue for="6" value="12.0" />
+        </attvalues>
+      </node>
+      <node id="dinsoskabbandung" label="dinsoskabbandung">
+        <attvalues>
+          <attvalue for="0" value="Positif" />
+          <attvalue for="1" value="Trust" />
+          <attvalue for="2" value="#10B981" />
+          <attvalue for="3" value="0" />
+          <attvalue for="4" value="0" />
+          <attvalue for="5" value="0.0" />
+          <attvalue for="6" value="12.0" />
+        </attvalues>
+      </node>
+      <node id="suara muhammadiyah" label="suara muhammadiyah">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="0" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.0" />
+          <attvalue for="6" value="12.0" />
+        </attvalues>
+      </node>
+      <node id="@muhammadiyah" label="@muhammadiyah">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.0099" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="baznas" label="baznas">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.0196" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="pwmu.co" label="pwmu.co">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.0291" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="@nu_online" label="@nu_online">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.0383" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="muhammadiyah" label="muhammadiyah">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.0474" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="detikcom" label="detikcom">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.0563" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="kompas.com" label="kompas.com">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.0649" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="nu online jabar" label="nu online jabar">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.0734" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="baznasindonesia" label="baznasindonesia">
+        <attvalues>
+          <attvalue for="0" value="Positif" />
+          <attvalue for="1" value="Joy" />
+          <attvalue for="2" value="#10B981" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.0816" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="baznas kab. majalengka" label="baznas kab. majalengka">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.0897" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="rri.co.id" label="rri.co.id">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.0975" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="baznas tv" label="baznas tv">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.1051" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="nu online jawa timur" label="nu online jawa timur">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.1126" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="nu online jakarta" label="nu online jakarta">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.1198" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="nu online jateng" label="nu online jateng">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.1268" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="@grok" label="@grok">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.1336" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="antara news" label="antara news">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="2" />
+          <attvalue for="4" value="2" />
+          <attvalue for="5" value="0.4602" />
+          <attvalue for="6" value="17.0" />
+        </attvalues>
+      </node>
+      <node id="republika.co.id" label="republika.co.id">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.361" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="@baznasindonesia" label="@baznasindonesia">
+        <attvalues>
+          <attvalue for="0" value="Positif" />
+          <attvalue for="1" value="Trust" />
+          <attvalue for="2" value="#10B981" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3603" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="suara 'aisyiyah" label="suara 'aisyiyah">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3597" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="nu online lampung" label="nu online lampung">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3591" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="tvnu televisi nahdlatul ulama" label="tvnu televisi nahdlatul ulama">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3585" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="kumparan" label="kumparan">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3579" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="detiknews" label="detiknews">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3572" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="cnn indonesia" label="cnn indonesia">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3566" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="berita tvmu" label="berita tvmu">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.356" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="nu online jombang" label="nu online jombang">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3554" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="baznas kota palembang" label="baznas kota palembang">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3548" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="baznas prov. lampung" label="baznas prov. lampung">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3542" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="@ppaisyiyah" label="@ppaisyiyah">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3535" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="tvmu" label="tvmu">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3529" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="mui - majelis ulama indonesia" label="mui - majelis ulama indonesia">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3523" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="mediamucom" label="mediamucom">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3517" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="@makobanser" label="@makobanser">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3511" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="@tvmuhammadiyah" label="@tvmuhammadiyah">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3504" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="pwm jateng" label="pwm jateng">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3498" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="baznas majalengka" label="baznas majalengka">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3492" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="sindonews nasional" label="sindonews nasional">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3486" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="@official_ansor" label="@official_ansor">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.348" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="nu care-lazisnu" label="nu care-lazisnu">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3474" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="@pwansorjatim" label="@pwansorjatim">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3467" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="m.n.z video" label="m.n.z video">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3461" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="liputan6.com" label="liputan6.com">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3455" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="media indonesia" label="media indonesia">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3449" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="@unusu_official" label="@unusu_official">
+        <attvalues>
+          <attvalue for="0" value="Positif" />
+          <attvalue for="1" value="Joy" />
+          <attvalue for="2" value="#10B981" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3443" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="tribunnews.com" label="tribunnews.com">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3436" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="@jahe_3mprit" label="@jahe_3mprit">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.343" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="muhammadiyah channel" label="muhammadiyah channel">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3424" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="beritasatu.com" label="beritasatu.com">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3418" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="universitas muhammadiyah malang" label="universitas muhammadiyah malang">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3412" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="metro tv" label="metro tv">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3405" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="pimpinan pusat aisyiyah" label="pimpinan pusat aisyiyah">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3399" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="baznas kota semarang" label="baznas kota semarang">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3393" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="suara.com" label="suara.com">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3387" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="lensamu" label="lensamu">
+        <attvalues>
+          <attvalue for="0" value="Positif" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#10B981" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3381" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="elshinta" label="elshinta">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3375" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="mozaik islam" label="mozaik islam">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3368" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="@ainunnajib" label="@ainunnajib">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3362" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="@amrudinnejad_" label="@amrudinnejad_">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3356" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="klikmu.co" label="klikmu.co">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.335" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="@ryu_reall" label="@ryu_reall">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3344" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="inews.id" label="inews.id">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3337" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="darasa institute" label="darasa institute">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3331" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="antara news jatim" label="antara news jatim">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3325" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="davie davin" label="davie davin">
+        <attvalues>
+          <attvalue for="0" value="Negatif" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#EF4444" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3319" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="tempo.co" label="tempo.co">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3313" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="tribunnews" label="tribunnews">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3307" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="tvmu channel" label="tvmu channel">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.33" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="tagar.co" label="tagar.co">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3294" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="nugres" label="nugres">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3288" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="imexa tv" label="imexa tv">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3282" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="suara nahdliyin" label="suara nahdliyin">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3276" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="@radioelshinta" label="@radioelshinta">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3269" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="inilah.com" label="inilah.com">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3263" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="@kompascom" label="@kompascom">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3257" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="@nuonlinejombang" label="@nuonlinejombang">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3251" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="@bukupembaharu" label="@bukupembaharu">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3245" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="madrasah diniyah nahdlotul arifin" label="madrasah diniyah nahdlotul arifin">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3239" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="tafsir moderat" label="tafsir moderat">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3232" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="muhammadiyah jateng" label="muhammadiyah jateng">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3226" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="mozaik.inilah" label="mozaik.inilah">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Anticipation" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.322" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="@info_nahdliyyin" label="@info_nahdliyyin">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3214" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="tirto.id" label="tirto.id">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3208" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="@nuonline_id" label="@nuonline_id">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3201" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="pcnu sidoarjo" label="pcnu sidoarjo">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3195" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="santrine yai" label="santrine yai">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.3189" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="beritajatim.com" label="beritajatim.com">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.0897" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="tvonenews" label="tvonenews">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.0816" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="@mediaindonesia" label="@mediaindonesia">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.0734" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="renjana" label="renjana">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.0649" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="rm.id" label="rm.id">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.0563" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="antara news jateng" label="antara news jateng">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.0474" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="baznas kota ambon" label="baznas kota ambon">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.0383" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="@sebelahkampus" label="@sebelahkampus">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.0291" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="tvmu yogyakarta" label="tvmu yogyakarta">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.0196" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="baznas tv kota batam" label="baznas tv kota batam">
+        <attvalues>
+          <attvalue for="0" value="Positif" />
+          <attvalue for="1" value="Trust" />
+          <attvalue for="2" value="#10B981" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="1" />
+          <attvalue for="5" value="0.0099" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+      <node id="news.okezone.com" label="news.okezone.com">
+        <attvalues>
+          <attvalue for="0" value="Netral" />
+          <attvalue for="1" value="Neutral" />
+          <attvalue for="2" value="#94A3B8" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="0" />
+          <attvalue for="5" value="0.0" />
+          <attvalue for="6" value="14.5" />
+        </attvalues>
+      </node>
+    </nodes>
+    <edges>
+      <edge source="suara muhammadiyah" target="@muhammadiyah" id="0" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="@muhammadiyah" target="baznas" id="1" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="baznas" target="pwmu.co" id="2" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="pwmu.co" target="@nu_online" id="3" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="@nu_online" target="muhammadiyah" id="4" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="muhammadiyah" target="detikcom" id="5" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="detikcom" target="kompas.com" id="6" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="kompas.com" target="nu online jabar" id="7" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="nu online jabar" target="baznasindonesia" id="8" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="baznasindonesia" target="baznas kab. majalengka" id="9" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="baznas kab. majalengka" target="rri.co.id" id="10" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="rri.co.id" target="baznas tv" id="11" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="baznas tv" target="nu online jawa timur" id="12" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="nu online jawa timur" target="nu online jakarta" id="13" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="nu online jakarta" target="nu online jateng" id="14" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="nu online jateng" target="@grok" id="15" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="@grok" target="antara news" id="16" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="antara news" target="republika.co.id" id="17" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="antara news" target="beritajatim.com" id="18" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="republika.co.id" target="@baznasindonesia" id="19" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="@baznasindonesia" target="suara 'aisyiyah" id="20" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="suara 'aisyiyah" target="nu online lampung" id="21" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="nu online lampung" target="tvnu televisi nahdlatul ulama" id="22" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="tvnu televisi nahdlatul ulama" target="kumparan" id="23" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="kumparan" target="detiknews" id="24" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="detiknews" target="cnn indonesia" id="25" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="cnn indonesia" target="berita tvmu" id="26" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="berita tvmu" target="nu online jombang" id="27" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="nu online jombang" target="baznas kota palembang" id="28" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="baznas kota palembang" target="baznas prov. lampung" id="29" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="baznas prov. lampung" target="@ppaisyiyah" id="30" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="@ppaisyiyah" target="tvmu" id="31" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="tvmu" target="mui - majelis ulama indonesia" id="32" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="mui - majelis ulama indonesia" target="mediamucom" id="33" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="mediamucom" target="@makobanser" id="34" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="@makobanser" target="@tvmuhammadiyah" id="35" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="@tvmuhammadiyah" target="pwm jateng" id="36" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="pwm jateng" target="baznas majalengka" id="37" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="baznas majalengka" target="sindonews nasional" id="38" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="sindonews nasional" target="@official_ansor" id="39" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="@official_ansor" target="nu care-lazisnu" id="40" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="nu care-lazisnu" target="@pwansorjatim" id="41" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="@pwansorjatim" target="m.n.z video" id="42" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="m.n.z video" target="liputan6.com" id="43" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="liputan6.com" target="media indonesia" id="44" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="media indonesia" target="@unusu_official" id="45" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="@unusu_official" target="tribunnews.com" id="46" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="tribunnews.com" target="@jahe_3mprit" id="47" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="@jahe_3mprit" target="muhammadiyah channel" id="48" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="muhammadiyah channel" target="beritasatu.com" id="49" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="beritasatu.com" target="universitas muhammadiyah malang" id="50" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="universitas muhammadiyah malang" target="metro tv" id="51" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="metro tv" target="pimpinan pusat aisyiyah" id="52" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="pimpinan pusat aisyiyah" target="baznas kota semarang" id="53" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="baznas kota semarang" target="suara.com" id="54" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="suara.com" target="lensamu" id="55" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="lensamu" target="elshinta" id="56" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="elshinta" target="mozaik islam" id="57" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="mozaik islam" target="@ainunnajib" id="58" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="@ainunnajib" target="@amrudinnejad_" id="59" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="@amrudinnejad_" target="klikmu.co" id="60" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="klikmu.co" target="@ryu_reall" id="61" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="@ryu_reall" target="inews.id" id="62" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="inews.id" target="darasa institute" id="63" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="darasa institute" target="antara news jatim" id="64" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="antara news jatim" target="davie davin" id="65" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="davie davin" target="tempo.co" id="66" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="tempo.co" target="tribunnews" id="67" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="tribunnews" target="tvmu channel" id="68" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="tvmu channel" target="tagar.co" id="69" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="tagar.co" target="nugres" id="70" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="nugres" target="imexa tv" id="71" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="imexa tv" target="suara nahdliyin" id="72" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="suara nahdliyin" target="@radioelshinta" id="73" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="@radioelshinta" target="inilah.com" id="74" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="inilah.com" target="@kompascom" id="75" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="@kompascom" target="@nuonlinejombang" id="76" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="@nuonlinejombang" target="@bukupembaharu" id="77" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="@bukupembaharu" target="madrasah diniyah nahdlotul arifin" id="78" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="madrasah diniyah nahdlotul arifin" target="tafsir moderat" id="79" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="tafsir moderat" target="muhammadiyah jateng" id="80" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="muhammadiyah jateng" target="mozaik.inilah" id="81" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="mozaik.inilah" target="@info_nahdliyyin" id="82" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="@info_nahdliyyin" target="tirto.id" id="83" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="tirto.id" target="@nuonline_id" id="84" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="@nuonline_id" target="pcnu sidoarjo" id="85" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="pcnu sidoarjo" target="santrine yai" id="86" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="santrine yai" target="antara news" id="87" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="beritajatim.com" target="tvonenews" id="88" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="tvonenews" target="@mediaindonesia" id="89" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="@mediaindonesia" target="renjana" id="90" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="renjana" target="rm.id" id="91" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="rm.id" target="antara news jateng" id="92" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="antara news jateng" target="baznas kota ambon" id="93" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="baznas kota ambon" target="@sebelahkampus" id="94" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="@sebelahkampus" target="tvmu yogyakarta" id="95" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="tvmu yogyakarta" target="baznas tv kota batam" id="96" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+      <edge source="baznas tv kota batam" target="news.okezone.com" id="97" weight="1.0">
+        <attvalues>
+          <attvalue for="7" value="Netral" />
+          <attvalue for="8" value="Netral" />
+          <attvalue for="9" value="Lintas" />
+        </attvalues>
+      </edge>
+    </edges>
+  </graph>
+</gexf>

@@ -310,10 +310,25 @@ def _load_main_data_cached(cache_key: str):
         df['date'] = df['date'].fillna(fallback_dt)
 
     df['date_str'] = df['date'].dt.strftime('%Y-%m-%d')
+    df['date_only'] = df['date'].dt.date
     df['year_month'] = df['date'].dt.to_period('M').astype(str)
 
     if 'emotion' not in df.columns:
         df['emotion'] = df['cleaned_content'].apply(detect_emotion)
+
+    if 'detected_region' not in df.columns or 'issue_category' not in df.columns:
+        try:
+            from src.tab_sentiment_drilldown import classify_regions_and_issues_series
+            reg_vals, iss_vals = classify_regions_and_issues_series(df['cleaned_content'])
+            if 'detected_region' not in df.columns:
+                df['detected_region'] = reg_vals
+            if 'issue_category' not in df.columns:
+                df['issue_category'] = iss_vals
+        except Exception:
+            if 'detected_region' not in df.columns:
+                df['detected_region'] = 'Nasional / Terpusat'
+            if 'issue_category' not in df.columns:
+                df['issue_category'] = 'Isu Umum Kelembagaan Islam'
 
     if 'emotion' in df.columns and 'sentiment_name' in df.columns:
         mismatched = (df['sentiment_name'] == 'Negatif') & (df['emotion'].isin(['Joy', 'Trust', 'Anticipation']))
@@ -327,7 +342,7 @@ def _load_main_data_cached(cache_key: str):
             except Exception:
                 pass
 
-    cat_cols = ['platform', 'topic', 'sentiment_name', 'emotion', 'predicted_sentiment', 'emotion_sentiment']
+    cat_cols = ['platform', 'topic', 'sentiment_name', 'emotion', 'predicted_sentiment', 'emotion_sentiment', 'detected_region', 'issue_category']
     for c in cat_cols:
         if c in df.columns:
             df[c] = df[c].fillna('Unknown').astype('category')
@@ -365,6 +380,6 @@ def filter_dataset(df, selected_topic='Semua', selected_platform='Semua', start_
         m = (df['date'] >= start_ts) & (df['date'] <= end_ts)
         mask = m if mask is None else (mask & m)
 
-    if mask is None:
-        return df
-    return df[mask]
+    out = df if mask is None else df[mask]
+    out.attrs['cache_sig'] = (selected_topic, selected_platform, str(start_date), str(end_date), len(out))
+    return out
