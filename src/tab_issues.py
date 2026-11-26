@@ -12,7 +12,7 @@ from src.clean_header_footer import fmt_val
 def _get_top_posts_with_links(sub_df, n=10):
     if len(sub_df) == 0:
         return pd.DataFrame()
-    sorted_sub = sub_df.sort_values('total_engagement', ascending=False)
+    sorted_sub = sub_df.nlargest(min(150, len(sub_df)), 'total_engagement') if 'total_engagement' in sub_df.columns else sub_df.head(150)
     seen_urls = set()
     seen_auth_eng = set()
     chosen_indices = []
@@ -141,8 +141,15 @@ def render_tab_issues(df_filtered):
     tab_pos, tab_neg = st.tabs(["⭐ Top Isu Positif (Pengangkat Citra)", "⚠️ Top Isu Negatif (Keluhan & Kritik Viral)"])
     
     col_sentiment = 'sentiment_name' if 'sentiment_name' in df_filtered.columns else 'predicted_sentiment'
-    df_pos = df_filtered[df_filtered[col_sentiment] == 'Positif'] if col_sentiment in df_filtered.columns else pd.DataFrame()
-    df_neg = df_filtered[df_filtered[col_sentiment] == 'Negatif'] if col_sentiment in df_filtered.columns else pd.DataFrame()
+    need_cols = [c for c in ['url', 'platform', 'author', 'created_at', 'date_str', 'total_engagement', 'cleaned_content', 'raw_content', 'emotion', 'likes', 'comments', 'shares'] if c in df_filtered.columns]
+    if col_sentiment in df_filtered.columns:
+        pos_mask = (df_filtered[col_sentiment] == 'Positif')
+        neg_mask = (df_filtered[col_sentiment] == 'Negatif')
+        df_pos = df_filtered.loc[pos_mask, need_cols] if pos_mask.any() else pd.DataFrame()
+        df_neg = df_filtered.loc[neg_mask, need_cols] if neg_mask.any() else pd.DataFrame()
+    else:
+        df_pos = pd.DataFrame()
+        df_neg = pd.DataFrame()
     
     def _format_date_clean(raw_d):
         if not raw_d or pd.isna(raw_d) or str(raw_d).lower() == 'nan':

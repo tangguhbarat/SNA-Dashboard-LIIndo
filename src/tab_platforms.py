@@ -28,8 +28,7 @@ def render_tab_platforms(df_filtered):
     
     for p_tab, p_key in zip(p_tabs, plat_keys):
         with p_tab:
-            p_sub = df_filtered[df_filtered['platform'] == p_key]
-            if len(p_sub) == 0:
+            if not (df_filtered['platform'] == p_key).any():
                 st.info(f"Belum ada data untuk platform {p_key} pada filter yang dipilih.")
                 continue
                 

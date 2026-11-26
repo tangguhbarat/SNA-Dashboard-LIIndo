@@ -50,7 +50,6 @@ import pandas as pd
 
 # Internal modules
 from src.data_loader import load_main_data, filter_dataset
-from src.metrics_calculator import calculate_kpis
 
 # Format Laporan Harian (Slide Deck Eksekutif + Uji Interaktif)
 import src.mh_style
@@ -84,16 +83,6 @@ from src.mh_weekly_report import (
     render_slide_20_methodology_sentiment_shift,
     render_slide_21_closing_summary
 )
-
-# Deep Analytical Tab Renderers (Cockpit Analisis & Evaluasi Model)
-from src.tab_executive import render_tab_executive
-from src.tab_sentiment_drilldown import render_tab_sentiment_drilldown
-from src.tab_sna import render_tab_sna
-from src.tab_platforms import render_tab_platforms
-from src.tab_emotions import render_tab_emotions
-from src.tab_issues import render_tab_issues
-from src.tab_wordcloud import render_tab_wordcloud
-from src.tab_evaluation import render_tab_evaluation
 from src.clean_header_footer import render_html
 
 # Executive Clean Light Styling
@@ -723,8 +712,18 @@ if "Format Laporan Harian" in view_mode:
 
 elif "Cockpit Analisis" in view_mode or "Evaluasi Model" in view_mode:
     # ---------------------------------------------------------
-    # MODE 2: COCKPIT ANALISIS & EVALUASI MODEL
+    # MODE 2: COCKPIT ANALISIS & EVALUASI MODEL (LAZY IMPORT)
     # ---------------------------------------------------------
+    from src.metrics_calculator import calculate_kpis
+    from src.tab_executive import render_tab_executive
+    from src.tab_sentiment_drilldown import render_tab_sentiment_drilldown
+    from src.tab_sna import render_tab_sna
+    from src.tab_platforms import render_tab_platforms
+    from src.tab_emotions import render_tab_emotions
+    from src.tab_issues import render_tab_issues
+    from src.tab_wordcloud import render_tab_wordcloud
+    from src.tab_evaluation import render_tab_evaluation
+
     @st.cache_data(show_spinner=False, max_entries=16)
     def _calc_kpis_cached(_df_f, _sig):
         return calculate_kpis(_df_f)

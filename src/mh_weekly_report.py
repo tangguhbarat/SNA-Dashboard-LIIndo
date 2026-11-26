@@ -100,44 +100,62 @@ def _get_slide_metrics_cached(_df, _cache_key, selected_topic='Semua', topic_lab
     # Evaluasi Sentimen Opini Publik: Murni percakapan warganet di media sosial
     # Berita daring adalah volume liputan media massa (90% netral/faktual), dipisahkan agar tidak mendilusi sentimen warganet.
     if vol > 0 and 'platform' in df.columns and (df['platform'] != 'News').any() and (df['platform'] == 'News').any():
-        df_sent = df[df['platform'] != 'News']
+        sent_mask = (df['platform'] != 'News')
     else:
-        df_sent = df
-    sent_vol = len(df_sent)
-    
-    sent_counts = df_sent['sentiment_name'].value_counts() if sent_vol > 0 and 'sentiment_name' in df_sent.columns else {}
+        sent_mask = pd.Series(True, index=df.index) if vol > 0 else pd.Series(dtype=bool)
+    sent_vol = int(sent_mask.sum()) if vol > 0 else 0
+
+    sent_counts = df.loc[sent_mask, 'sentiment_name'].value_counts() if sent_vol > 0 and 'sentiment_name' in df.columns else {}
     pos_c = int(sent_counts.get('Positif', 0))
     neg_c = int(sent_counts.get('Negatif', 0))
     net_c = int(sent_counts.get('Netral', 0))
-    
+
     pos_p = round((pos_c / sent_vol) * 100, 1) if sent_vol > 0 else 0
     neg_p = round((neg_c / sent_vol) * 100, 1) if sent_vol > 0 else 0
     net_p = round((net_c / sent_vol) * 100, 1) if sent_vol > 0 else 0
-    
+
     # Emotion distributions (IndoBERT 9 Classes) - Mengukur Suasana Emosi Warganet
-    emo_pcts = (df_sent['emotion'].value_counts(normalize=True) * 100).round(1).to_dict() if sent_vol > 0 and 'emotion' in df_sent.columns else {}
-    
-    # Affective emotions (8 Plutchik emotions, excluding Neutral/Informatif)
-    df_affective = df_sent[~df_sent['emotion'].astype(str).str.lower().isin(['neutral', 'netral', 'informatif', 'informational'])] if sent_vol > 0 and 'emotion' in df_sent.columns else pd.DataFrame()
-    aff_vol = len(df_affective)
-    if aff_vol > 0:
-        aff_counts = df_affective['emotion'].value_counts()
-        top_emo = aff_counts.index[0]
-        top_emo_p = round((aff_counts.iloc[0] / aff_vol) * 100, 1)
-        aff_pcts = (aff_counts / aff_vol * 100).round(1).to_dict()
+    if sent_vol > 0 and 'emotion' in df.columns:
+        emo_s = df.loc[sent_mask, 'emotion']
+        emo_pcts = (emo_s.value_counts(normalize=True) * 100).round(1).to_dict()
+        aff_mask = ~emo_s.astype(str).str.lower().isin(['neutral', 'netral', 'informatif', 'informational'])
+        aff_s = emo_s[aff_mask]
+        aff_vol = len(aff_s)
+        if aff_vol > 0:
+            aff_counts = aff_s.value_counts()
+            top_emo = aff_counts.index[0]
+            top_emo_p = round((aff_counts.iloc[0] / aff_vol) * 100, 1)
+            aff_pcts = (aff_counts / aff_vol * 100).round(1).to_dict()
+        else:
+            top_emo = list(emo_pcts.keys())[0] if emo_pcts else "Neutral"
+            top_emo_p = emo_pcts.get(top_emo, 0)
+            aff_pcts = emo_pcts
+        del emo_s, aff_mask, aff_s
     else:
-        top_emo = list(emo_pcts.keys())[0] if emo_pcts else "Neutral"
-        top_emo_p = emo_pcts.get(top_emo, 0)
-        aff_pcts = emo_pcts
-    
-    # Platform aggregation
+        emo_pcts = {}
+        aff_vol = 0
+        top_emo = "Neutral"
+        top_emo_p = 0
+        aff_pcts = {}
+
+    # Platform aggregation (zero lambda, minimal columns)
     if vol > 0 and 'platform' in df.columns:
-        plat_df = df.groupby('platform', observed=True).agg(
-            penyebutan=('author', 'count'),
-            keterlibatan=('total_engagement', 'sum') if 'total_engagement' in df.columns else ('author', 'count'),
-            pos_pct=('sentiment_name', lambda x: round((x == 'Positif').mean() * 100, 1)),
-            neg_pct=('sentiment_name', lambda x: round((x == 'Negatif').mean() * 100, 1))
+        s_col = df['sentiment_name'] if 'sentiment_name' in df.columns else pd.Series('Netral', index=df.index)
+        grp_p = pd.DataFrame({
+            'platform': df['platform'],
+            'keterlibatan': df['total_engagement'] if 'total_engagement' in df.columns else pd.Series(1, index=df.index, dtype='int32'),
+            'pos_pct': (s_col == 'Positif').astype('float32'),
+            'neg_pct': (s_col == 'Negatif').astype('float32'),
+        })
+        plat_df = grp_p.groupby('platform', observed=True).agg(
+            penyebutan=('pos_pct', 'count'),
+            keterlibatan=('keterlibatan', 'sum'),
+            pos_pct=('pos_pct', 'mean'),
+            neg_pct=('neg_pct', 'mean'),
         ).sort_values('keterlibatan', ascending=False).reset_index()
+        plat_df['pos_pct'] = (plat_df['pos_pct'] * 100).round(1)
+        plat_df['neg_pct'] = (plat_df['neg_pct'] * 100).round(1)
+        del grp_p, s_col
     else:
         plat_df = pd.DataFrame(columns=['platform', 'penyebutan', 'keterlibatan', 'pos_pct', 'neg_pct'])
 
@@ -206,6 +224,7 @@ def _get_slide_metrics_cached(_df, _cache_key, selected_topic='Semua', topic_lab
     is_official_week = False
 
     full_data = df_full if (df_full is not None and len(df_full) > 0) else df
+    content_series_eval = None
     if full_data is not None and len(full_data) > 0:
         if 'date_only' in full_data.columns:
             full_dates_only = full_data['date_only']
@@ -221,26 +240,39 @@ def _get_slide_metrics_cached(_df, _cache_key, selected_topic='Semua', topic_lab
         else:
             topic_mask = pd.Series(True, index=full_data.index)
 
-        cur_slice = full_data[topic_mask & (full_dates_only >= start_d) & (full_dates_only <= end_d)]
-        prev_slice = full_data[topic_mask & (full_dates_only >= prev_start) & (full_dates_only <= prev_end)]
+        cur_mask = topic_mask & (full_dates_only >= start_d) & (full_dates_only <= end_d)
+        prev_mask = topic_mask & (full_dates_only >= prev_start) & (full_dates_only <= prev_end)
 
         filantropi_pat = r'\b(?:baznas|baznaz|lazismu|lazisnu|nu\s+care|zakat|infak|sedekah|beasiswa|bantuan|kemanusiaan|santunan|amal\s+usaha|pesantren|sekolah\s+muhammadiyah)\b'
-        if selected_topic in ('Semua', 'Semua Topik', None) and 'topic' in cur_slice.columns:
-            l_cur = cur_slice[cur_slice['topic'].isin(['Nahdlatul_Ulama', 'Muhammadiyah'])]
-            l_prev = prev_slice[prev_slice['topic'].isin(['Nahdlatul_Ulama', 'Muhammadiyah'])]
-            m_cur = cur_slice[cur_slice['topic'] == 'BAZNAS']
-            m_prev = prev_slice[prev_slice['topic'] == 'BAZNAS']
-            if len(m_cur) == 0 and 'cleaned_content' in cur_slice.columns:
-                m_cur = cur_slice[cur_slice['cleaned_content'].fillna('').astype(str).str.contains(filantropi_pat, case=False, na=False)]
-                m_prev = prev_slice[prev_slice['cleaned_content'].fillna('').astype(str).str.contains(filantropi_pat, case=False, na=False)]
+        if selected_topic in ('Semua', 'Semua Topik', None) and 'topic' in full_data.columns:
+            l_cur_mask = cur_mask & full_data['topic'].isin(['Nahdlatul_Ulama', 'Muhammadiyah'])
+            l_prev_mask = prev_mask & full_data['topic'].isin(['Nahdlatul_Ulama', 'Muhammadiyah'])
+            m_cur_mask = cur_mask & (full_data['topic'] == 'BAZNAS')
+            m_prev_mask = prev_mask & (full_data['topic'] == 'BAZNAS')
+            if int(m_cur_mask.sum()) == 0 and 'cleaned_content' in full_data.columns:
+                active_union = cur_mask | prev_mask
+                fil_hits = pd.Series(False, index=full_data.index)
+                fil_hits.loc[active_union] = full_data.loc[active_union, 'cleaned_content'].fillna('').astype(str).str.contains(filantropi_pat, case=False, na=False)
+                m_cur_mask = cur_mask & fil_hits
+                m_prev_mask = prev_mask & fil_hits
+                del active_union, fil_hits
         else:
-            l_cur = cur_slice
-            l_prev = prev_slice
-            m_cur = cur_slice[cur_slice['cleaned_content'].fillna('').astype(str).str.contains(filantropi_pat, case=False, na=False)] if 'cleaned_content' in cur_slice.columns else cur_slice
-            m_prev = prev_slice[prev_slice['cleaned_content'].fillna('').astype(str).str.contains(filantropi_pat, case=False, na=False)] if 'cleaned_content' in prev_slice.columns else prev_slice
+            l_cur_mask = cur_mask
+            l_prev_mask = prev_mask
+            if 'cleaned_content' in full_data.columns:
+                active_union = cur_mask | prev_mask
+                fil_hits = pd.Series(False, index=full_data.index)
+                fil_hits.loc[active_union] = full_data.loc[active_union, 'cleaned_content'].fillna('').astype(str).str.contains(filantropi_pat, case=False, na=False)
+                m_cur_mask = cur_mask & fil_hits
+                m_prev_mask = prev_mask & fil_hits
+                del active_union, fil_hits
+            else:
+                m_cur_mask = cur_mask
+                m_prev_mask = prev_mask
 
-        vol_lembaga = len(l_cur) if len(l_cur) > 0 else vol
-        vol_lembaga_prev = len(l_prev)
+        l_cur_cnt = int(l_cur_mask.sum())
+        vol_lembaga = l_cur_cnt if l_cur_cnt > 0 else vol
+        vol_lembaga_prev = int(l_prev_mask.sum())
         vol_lembaga_diff = vol_lembaga - vol_lembaga_prev
         vol_lembaga_delta_pct = round((vol_lembaga_diff / max(1, vol_lembaga_prev) * 100), 1) if vol_lembaga_prev > 0 else 0.0
         if vol_lembaga_prev > 0:
@@ -252,8 +284,8 @@ def _get_slide_metrics_cached(_df, _cache_key, selected_topic='Semua', topic_lab
             vol_lembaga_sub = "periode aktif"
         vol_lembaga_display = f"{vol_lembaga:,}".replace(',', '.')
 
-        eng_total = int(cur_slice['total_engagement'].sum()) if 'total_engagement' in cur_slice.columns else eng
-        eng_total_prev = int(prev_slice['total_engagement'].sum()) if 'total_engagement' in prev_slice.columns else 0
+        eng_total = int(full_data.loc[cur_mask, 'total_engagement'].sum()) if 'total_engagement' in full_data.columns else eng
+        eng_total_prev = int(full_data.loc[prev_mask, 'total_engagement'].sum()) if 'total_engagement' in full_data.columns else 0
         eng_diff = eng_total - eng_total_prev
         eng_delta_pct = round((eng_diff / max(1, eng_total_prev) * 100), 1) if eng_total_prev > 0 else 0.0
         eng_display = fmt_val(eng_total)
@@ -265,9 +297,9 @@ def _get_slide_metrics_cached(_df, _cache_key, selected_topic='Semua', topic_lab
         else:
             eng_sub = "total interaksi"
 
-        neg_c_l = int((l_cur['sentiment_name'] == 'Negatif').sum()) if len(l_cur) > 0 and 'sentiment_name' in l_cur.columns else neg_c
+        neg_c_l = int((full_data.loc[l_cur_mask, 'sentiment_name'] == 'Negatif').sum()) if l_cur_cnt > 0 and 'sentiment_name' in full_data.columns else neg_c
         neg_p_lembaga = round((neg_c_l / max(1, vol_lembaga) * 100), 1) if vol_lembaga > 0 else 0.0
-        neg_c_l_prev = int((l_prev['sentiment_name'] == 'Negatif').sum()) if len(l_prev) > 0 and 'sentiment_name' in l_prev.columns else 0
+        neg_c_l_prev = int((full_data.loc[l_prev_mask, 'sentiment_name'] == 'Negatif').sum()) if vol_lembaga_prev > 0 and 'sentiment_name' in full_data.columns else 0
         neg_p_lembaga_prev = round((neg_c_l_prev / max(1, vol_lembaga_prev) * 100), 1) if vol_lembaga_prev > 0 else 0.0
         if vol_lembaga_prev > 0:
             if neg_p_lembaga >= neg_p_lembaga_prev:
@@ -279,9 +311,9 @@ def _get_slide_metrics_cached(_df, _cache_key, selected_topic='Semua', topic_lab
         neg_p_lembaga_display = f"{neg_p_lembaga}".replace('.', ',')
 
         # Puncak Negatif
-        if len(l_cur) > 0 and 'sentiment_name' in l_cur.columns:
-            l_cur_dates = l_cur['date'].dt.date if 'date' in l_cur.columns else l_cur['date_only']
-            neg_by_day = l_cur[l_cur['sentiment_name'] == 'Negatif'].groupby(l_cur_dates).size()
+        if l_cur_cnt > 0 and 'sentiment_name' in full_data.columns:
+            neg_l_mask = l_cur_mask & (full_data['sentiment_name'] == 'Negatif')
+            neg_by_day = full_dates_only[neg_l_mask].value_counts()
             if len(neg_by_day) > 0:
                 peak_date = neg_by_day.idxmax()
                 peak_neg_count = int(neg_by_day.max())
@@ -289,13 +321,14 @@ def _get_slide_metrics_cached(_df, _cache_key, selected_topic='Semua', topic_lab
             else:
                 peak_neg_count = 0
                 peak_neg_day = start_d.strftime('%d %b')
+            del neg_l_mask, neg_by_day
         else:
             peak_neg_count = 0
             peak_neg_day = start_d.strftime('%d %b')
         peak_neg_sub = f"lembaga, {peak_neg_day}; puncak kritik"
 
-        vol_menteri = len(m_cur)
-        vol_menteri_prev = len(m_prev)
+        vol_menteri = int(m_cur_mask.sum())
+        vol_menteri_prev = int(m_prev_mask.sum())
         vol_menteri_diff = vol_menteri - vol_menteri_prev
         vol_menteri_delta_pct = round((vol_menteri_diff / max(1, vol_menteri_prev) * 100), 1) if vol_menteri_prev > 0 else 0.0
         if vol_menteri_prev > 0:
@@ -307,14 +340,14 @@ def _get_slide_metrics_cached(_df, _cache_key, selected_topic='Semua', topic_lab
             vol_menteri_sub = "-"
         vol_menteri_display = f"{vol_menteri:,}".replace(',', '.')
 
-        eng_menteri = int(m_cur['total_engagement'].sum()) if 'total_engagement' in m_cur.columns else 0
-        eng_menteri_prev = int(m_prev['total_engagement'].sum()) if 'total_engagement' in m_prev.columns else 0
+        eng_menteri = int(full_data.loc[m_cur_mask, 'total_engagement'].sum()) if 'total_engagement' in full_data.columns else 0
+        eng_menteri_prev = int(full_data.loc[m_prev_mask, 'total_engagement'].sum()) if 'total_engagement' in full_data.columns else 0
         eng_menteri_display = fmt_val(eng_menteri)
         eng_menteri_sub = f"naik dari {fmt_val(eng_menteri_prev)}" if eng_menteri >= eng_menteri_prev else f"turun dari {fmt_val(eng_menteri_prev)}"
 
-        neg_c_m = int((m_cur['sentiment_name'] == 'Negatif').sum()) if len(m_cur) > 0 and 'sentiment_name' in m_cur.columns else 0
+        neg_c_m = int((full_data.loc[m_cur_mask, 'sentiment_name'] == 'Negatif').sum()) if vol_menteri > 0 and 'sentiment_name' in full_data.columns else 0
         neg_p_menteri = round((neg_c_m / max(1, vol_menteri) * 100), 1) if vol_menteri > 0 else 0.0
-        neg_c_m_prev = int((m_prev['sentiment_name'] == 'Negatif').sum()) if len(m_prev) > 0 and 'sentiment_name' in m_prev.columns else 0
+        neg_c_m_prev = int((full_data.loc[m_prev_mask, 'sentiment_name'] == 'Negatif').sum()) if vol_menteri_prev > 0 and 'sentiment_name' in full_data.columns else 0
         neg_p_menteri_prev = round((neg_c_m_prev / max(1, vol_menteri_prev) * 100), 1) if vol_menteri_prev > 0 else 0.0
         if vol_menteri_prev > 0:
             if neg_p_menteri <= neg_p_menteri_prev:
@@ -325,8 +358,12 @@ def _get_slide_metrics_cached(_df, _cache_key, selected_topic='Semua', topic_lab
             neg_menteri_sub = f"{str(neg_p_menteri).replace('.', ',')}% kritik"
         neg_p_menteri_display = f"{neg_p_menteri}".replace('.', ',')
 
+        if 'cleaned_content' in full_data.columns:
+            content_series_eval = full_data.loc[cur_mask, 'cleaned_content'].fillna('').astype(str)
+
         headline_title = "Dinamika Opini Publik Kelembagaan, Pendidikan, Filantropi Zakat & Akuntabilitas"
         guide_text = f"Enam temuan komparatif LII ({cur_str} vs pembanding {prev_str}). Pita biru: prioritas."
+        del full_dates_only, topic_mask, cur_mask, prev_mask, l_cur_mask, l_prev_mask, m_cur_mask, m_prev_mask
     else:
         vol_lembaga = vol
         vol_lembaga_prev = 0
@@ -372,7 +409,8 @@ def _get_slide_metrics_cached(_df, _cache_key, selected_topic='Semua', topic_lab
         top_plat_vol = 0
 
     # Isu Terbesar berbasis frekuensi klaster isu riil di korpus aktif
-    content_series_eval = cur_slice['cleaned_content'].fillna('').astype(str) if ('cur_slice' in locals() and 'cleaned_content' in cur_slice.columns) else (df['cleaned_content'].fillna('').astype(str) if 'cleaned_content' in df.columns else pd.Series(dtype=str))
+    if content_series_eval is None:
+        content_series_eval = df['cleaned_content'].fillna('').astype(str) if 'cleaned_content' in df.columns else pd.Series(dtype=str)
     issue_patterns = [
         ('Filantropi Zakat & Kemanusiaan', r'\b(?:baznas|baznaz|lazismu|lazisnu|zakat|infak|sedekah|bantuan|kemanusiaan|bencana|santunan)\b'),
         ('Pendidikan, Pesantren & Sekolah', r'\b(?:pesantren|santri|sekolah\s+muhammadiyah|universitas\s+muhammadiyah|madrasah|beasiswa|pendidikan)\b'),
@@ -2044,16 +2082,23 @@ def _extract_top_3_issues_cached(_df_active, _cache_key):
             top_plat = 'Multiplatform'
             top_plat_count = vol
             
-        # Daily timeline dengan rincian sentimen real per hari
+        # Daily timeline dengan rincian sentimen real per hari (crosstab vektor)
         daily_series = []
         if 'date' in sub_df.columns and not sub_df['date'].dropna().empty:
             date_key = sub_df['date_only'] if 'date_only' in sub_df.columns else sub_df['date'].dt.date
-            for d_val, grp in sub_df.groupby(date_key, observed=True):
-                c_val = len(grp)
-                d_pos = int((grp['sentiment_name'] == 'Positif').sum()) if 'sentiment_name' in grp.columns else 0
-                d_neu = int((grp['sentiment_name'] == 'Netral').sum()) if 'sentiment_name' in grp.columns else 0
-                d_neg = int((grp['sentiment_name'] == 'Negatif').sum()) if 'sentiment_name' in grp.columns else 0
-                daily_series.append((d_val, c_val, d_pos, d_neu, d_neg))
+            if 'sentiment_name' in sub_df.columns:
+                ct = pd.crosstab(date_key, sub_df['sentiment_name'])
+                for d_val, row in ct.iterrows():
+                    d_pos = int(row.get('Positif', 0))
+                    d_neu = int(row.get('Netral', 0))
+                    d_neg = int(row.get('Negatif', 0))
+                    c_val = int(row.sum())
+                    daily_series.append((d_val, c_val, d_pos, d_neu, d_neg))
+                del ct
+            else:
+                vc_d = date_key.value_counts()
+                for d_val, c_val in vc_d.items():
+                    daily_series.append((d_val, int(c_val), 0, 0, 0))
             daily_series.sort(key=lambda x: x[0])
             peak_entry = max(daily_series, key=lambda x: x[1]) if daily_series else (None, 0, 0, 0, 0)
             id_m = {1: 'Jan', 2: 'Feb', 3: 'Mar', 4: 'Apr', 5: 'Mei', 6: 'Jun', 7: 'Jul', 8: 'Agu', 9: 'Sep', 10: 'Okt', 11: 'Nov', 12: 'Des'}

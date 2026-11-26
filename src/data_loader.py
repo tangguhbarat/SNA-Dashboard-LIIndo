@@ -217,8 +217,19 @@ def _load_fallback_scrape_csvs():
     return df
 
 
+_KEEP_PARQUET_COLS = [
+    'platform', 'topic', 'keyword', 'author', 'handle', 'url',
+    'raw_content', 'cleaned_content', 'emojis',
+    'created_at', 'date', 'date_str', 'year_month',
+    'likes', 'comments', 'shares', 'reposts', 'views', 'total_engagement', 'reach',
+    'sentiment_label', 'sentiment_name', 'sentiment_score', 'emotion',
+    'detected_region', 'issue_category',
+]
+
+
 @st.cache_resource(show_spinner=False)
 def _load_main_data_cached(cache_key: str):
+    import gc
     target_file = None
     for p in [PARQUET_PATH, CSV_PATH, MASTER_PARQUET, MASTER_CSV]:
         if os.path.exists(p):
@@ -228,7 +239,17 @@ def _load_main_data_cached(cache_key: str):
     if target_file:
         if target_file.endswith('.parquet'):
             try:
-                df = pd.read_parquet(target_file, engine='pyarrow')
+                import pyarrow as pa
+                import pyarrow.parquet as pq
+                avail = set(pq.ParquetFile(target_file).schema_arrow.names)
+                read_cols = [c for c in _KEEP_PARQUET_COLS if c in avail]
+                if 'content' in avail and ('cleaned_content' not in avail or 'raw_content' not in avail):
+                    read_cols.append('content')
+                df = pd.read_parquet(target_file, columns=read_cols or None, engine='pyarrow')
+                try:
+                    pa.default_memory_pool().release_unused()
+                except Exception:
+                    pass
             except Exception:
                 df = pd.read_parquet(target_file)
         else:
@@ -239,8 +260,17 @@ def _load_main_data_cached(cache_key: str):
     if len(df) == 0:
         return _empty_schema_df()
 
-    unused_cols = ['thumbnail', 'duration', 'saves', 'views_text', 'description', 'scraped_at', 'post_type', 'source']
+    unused_cols = [
+        'thumbnail', 'duration', 'saves', 'views_text', 'description', 'scraped_at',
+        'post_type', 'source', 'post_id', 'user_id', 'hashtags', 'mentions', 'year',
+        'content_frequency', 'is_repeated_content', 'content_frequency_global',
+        'is_cross_platform_buzzer', 'emotion_9', 'emotion_confidence',
+        'predicted_sentiment', 'emotion_sentiment'
+    ]
+    if 'cleaned_content' in df.columns and 'raw_content' in df.columns:
+        unused_cols.append('content')
     df.drop(columns=[c for c in unused_cols if c in df.columns], inplace=True, errors='ignore')
+    gc.collect()
 
     if 'content' in df.columns and 'cleaned_content' not in df.columns:
         df['cleaned_content'] = df['content']
@@ -342,7 +372,10 @@ def _load_main_data_cached(cache_key: str):
             except Exception:
                 pass
 
-    cat_cols = ['platform', 'topic', 'sentiment_name', 'emotion', 'predicted_sentiment', 'emotion_sentiment', 'detected_region', 'issue_category']
+    if 'sentiment_score' in df.columns:
+        df['sentiment_score'] = pd.to_numeric(df['sentiment_score'], errors='coerce').fillna(0.0).astype('float32')
+
+    cat_cols = ['platform', 'topic', 'keyword', 'year_month', 'sentiment_name', 'emotion', 'predicted_sentiment', 'emotion_sentiment', 'detected_region', 'issue_category']
     for c in cat_cols:
         if c in df.columns:
             df[c] = df[c].fillna('Unknown').astype('category')

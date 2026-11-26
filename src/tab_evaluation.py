@@ -97,8 +97,9 @@ def render_tab_evaluation(current_dir):
         "Ketik contoh kalimat opini terkait Nahdlatul Ulama (NU), Muhammadiyah, atau BAZNAS:",
         value="Penyaluran beasiswa pendidikan BAZNAS bersama jaringan sekolah Muhammadiyah dan pesantren NU sangat membantu generasi muda di daerah."
     )
+    run_live_eval = st.button("Jalankan Uji Prediksi IndoBERT", type="primary", key="btn_run_live_eval")
 
-    if user_test_text:
+    if run_live_eval and user_test_text.strip():
         try:
             from src.indobert_engine import predict_real_indobert
             res_live = predict_real_indobert(user_test_text)
@@ -112,12 +113,24 @@ def render_tab_evaluation(current_dir):
             score = sum(1 for w in kw_pos if w in user_test_text.lower()) - sum(1 for w in kw_neg if w in user_test_text.lower())
             pred_label = 'Positif' if score > 0 else ('Negatif' if score < 0 else 'Netral')
             extra_meta = ""
+        st.session_state['tab_eval_live_res'] = {
+            'text': user_test_text,
+            'label': pred_label,
+            'extra': extra_meta,
+        }
+
+    live_res = st.session_state.get('tab_eval_live_res')
+    if live_res:
+        pred_label = live_res['label']
+        extra_meta = live_res['extra']
         pred_color = '#10B981' if pred_label == 'Positif' else ('#EF4444' if pred_label == 'Negatif' else '#94A3B8')
 
         st.markdown(f"""
         <div style="background:#FFFFFF; border:1px solid #E2E8F0; border-left:4px solid {pred_color}; padding:16px; border-radius:8px; margin-top:8px; box-shadow:0 1px 3px rgba(0,0,0,0.03);">
             <div style="font-size:12px; color:#64748B; text-transform:uppercase; letter-spacing:0.5px; font-weight:700;">HASIL DETEKSI INDOBERT:{extra_meta}</div>
             <div style="font-size:24px; font-weight:800; color:{pred_color}; margin-top:2px;">{pred_label}</div>
-            <div style="font-size:13px; color:#334155; margin-top:4px;"><b>Kalimat Diuji:</b> "{user_test_text}"</div>
+            <div style="font-size:13px; color:#334155; margin-top:4px;"><b>Kalimat Diuji:</b> "{live_res['text']}"</div>
         </div>
         """, unsafe_allow_html=True)
+    else:
+        st.caption("Klik tombol **Jalankan Uji Prediksi IndoBERT** di atas untuk menjalankan inferensi model pada kalimat tersebut.")

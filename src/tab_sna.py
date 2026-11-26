@@ -1,4 +1,5 @@
 import os
+import tempfile
 # pyrefly: ignore[missing-import]
 import streamlit as st
 import pandas as pd
@@ -20,12 +21,12 @@ def _build_sna_bundle_cached(_df, _cache_key, target_topic, target_plat, sna_max
     html_graph = generate_pyvis_html(G, height="600px", mode=sna_mode)
     gexf_bytes = None
     try:
-        gexf_path = os.path.join(str(current_dir), "sna", "output", f"{target_topic}_{target_plat}_{sna_mode}_network.gexf")
-        os.makedirs(os.path.dirname(gexf_path), exist_ok=True)
-        res = export_gephi_gexf(G, gexf_path)
-        if res and os.path.exists(gexf_path):
-            with open(gexf_path, "rb") as fg:
-                gexf_bytes = fg.read()
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            gexf_path = os.path.join(tmp_dir, f"{target_topic}_{target_plat}_{sna_mode}_network.gexf")
+            res = export_gephi_gexf(G, gexf_path)
+            if res and os.path.exists(gexf_path):
+                with open(gexf_path, "rb") as fg:
+                    gexf_bytes = fg.read()
     except Exception:
         gexf_bytes = None
     return net_metrics, html_graph, gexf_bytes

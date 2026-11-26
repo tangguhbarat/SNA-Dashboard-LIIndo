@@ -29,12 +29,13 @@ def calculate_kpis(df):
 
     # Sentimen Publik/Warganet: Memisahkan Berita Daring (News) agar penilaian sentimen murni opini warganet
     if total_volume > 0 and 'platform' in df.columns and (df['platform'] != 'News').any() and (df['platform'] == 'News').any():
-        df_sent = df[df['platform'] != 'News']
+        sent_mask = df['platform'] != 'News'
+        sent_vol = int(sent_mask.sum())
+        counts = df.loc[sent_mask, 'sentiment_name'].value_counts() if sent_vol > 0 else {}
+        del sent_mask
     else:
-        df_sent = df
-    sent_vol = len(df_sent)
-
-    counts = df_sent['sentiment_name'].value_counts() if sent_vol > 0 else {}
+        sent_vol = total_volume
+        counts = df['sentiment_name'].value_counts() if sent_vol > 0 else {}
     pos = int(counts.get('Positif', 0))
     net = int(counts.get('Netral', 0))
     neg = int(counts.get('Negatif', 0))
