@@ -484,7 +484,70 @@ def _load_main_data_cached(cache_key: str):
     return df
 
 
+LIVE_REPO_SLUG = os.environ.get("GITHUB_REPO", "tangguhbarat/SNA-Dashboard-LIIndo").strip()
+LIVE_RAW_ROOT = f"https://raw.githubusercontent.com/{LIVE_REPO_SLUG}/data-live"
+
+
+@st.cache_data(ttl=1800, show_spinner=False)
+def _sync_live_data_if_newer() -> float:
+    """
+    Mengecek `data/live_manifest.json` di branch `data-live` setiap 30 menit (TTL=1800s).
+    Jika ada data hasil auto-scraping terbaru dari server Ubuntu, mengunduh Parquet & ringkasan SNA
+    secara atomik di belakang layar tanpa me-restart sesi Streamlit Cloud.
+    """
+    import json
+    import urllib.request
+
+    local_manifest_path = os.path.join(DATA_DIR, "live_manifest.json")
+    manifest_url = f"{LIVE_RAW_ROOT}/data/live_manifest.json"
+    try:
+        req = urllib.request.Request(manifest_url, headers={"Cache-Control": "no-cache"})
+        with urllib.request.urlopen(req, timeout=4.0) as resp:
+            remote_manifest = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        remote_epoch = int(remote_manifest.get("updated_epoch", 0))
+    except Exception:
+        return os.path.getmtime(PARQUET_PATH) if os.path.exists(PARQUET_PATH) else 0.0
+
+    local_epoch = 0
+    if os.path.exists(local_manifest_path):
+        try:
+            with open(local_manifest_path, "r", encoding="utf-8") as lf:
+                local_epoch = int(json.load(lf).get("updated_epoch", 0))
+        except Exception:
+            local_epoch = 0
+
+    if remote_epoch > local_epoch:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        os.makedirs(os.path.join(BASE_DIR, "sna", "output"), exist_ok=True)
+        rel_files_to_pull = [
+            "data/enriched_corpus_for_sna.parquet",
+            "sna/output/all_topics_sna_summary.json",
+            "sna/output/nahdlatul_ulama_sna_summary.json",
+            "sna/output/muhammadiyah_sna_summary.json",
+            "sna/output/baznas_sna_summary.json",
+            "data/live_manifest.json",
+        ]
+        for rel_p in rel_files_to_pull:
+            dst = os.path.join(BASE_DIR, *rel_p.split("/"))
+            tmp_dst = dst + ".dl_tmp"
+            try:
+                f_url = f"{LIVE_RAW_ROOT}/{rel_p}"
+                with urllib.request.urlopen(f_url, timeout=25) as r_f, open(tmp_dst, "wb") as out_f:
+                    out_f.write(r_f.read())
+                if os.path.getsize(tmp_dst) > 20:
+                    os.replace(tmp_dst, dst)
+            except Exception:
+                if os.path.exists(tmp_dst):
+                    try:
+                        os.remove(tmp_dst)
+                    except Exception:
+                        pass
+
+    return os.path.getmtime(PARQUET_PATH) if os.path.exists(PARQUET_PATH) else 0.0
+
+
 def load_main_data():
+    _sync_live_data_if_newer()
     for p in [PARQUET_PATH, CSV_PATH, MASTER_PARQUET, MASTER_CSV]:
         if os.path.exists(p):
             return _load_main_data_cached(f"{p}:{os.path.getmtime(p)}")

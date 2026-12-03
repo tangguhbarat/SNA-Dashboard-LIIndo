@@ -8,6 +8,14 @@ env/
 !.env.example
 .streamlit/secrets.toml
 accounts.db
+*.db
+*.db-wal
+*.db-shm
+data/.pipeline_orchestrator*.lock
+data/live_manifest.json
+data/gold_standard_active_learning.csv
+*-old/
+*_staging/
 
 # Local Scrapers & Legacy Secret Scripts
 colab_cells/
@@ -59,6 +67,7 @@ data/*.parquet
 data/registered_users.json
 data/user_credentials.json
 data/active_sessions.json
+data/live_manifest.json
 !sna/output/*.gexf
 !sna/output/*.json
 !models/**/evaluation_metrics.json
