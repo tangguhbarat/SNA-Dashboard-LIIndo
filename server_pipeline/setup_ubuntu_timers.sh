@@ -13,6 +13,21 @@ set -euo pipefail
 APP_DIR="${APP_DIR:-$HOME/SNA-LII}"
 VENV_PY="$APP_DIR/.venv/bin/python"
 USER_NAME="$(whoami)"
+REAL_HOME="$HOME"
+ROOM_HOME="${ROOM_HOME:-$REAL_HOME/rooms/lii}"
+ROOM_TMP="$ROOM_HOME/tmp"
+LOCKS_DIR="$REAL_HOME/rooms/_locks"
+HF_CACHE_DIR="$REAL_HOME/.cache/huggingface"
+
+mkdir -p "$ROOM_HOME" "$ROOM_TMP" "$LOCKS_DIR" "$HF_CACHE_DIR" "$ROOM_HOME/.config" "$ROOM_HOME/.cache" "$ROOM_HOME/.local/share"
+for prof in .lii_tw_scraper_profile .lii_tiktok_scraper_profile .lii_ig_scraper_profile .lii_threads_scraper_profile .lii_facebook_scraper_profile; do
+    if [ -d "$REAL_HOME/$prof" ] && [ ! -d "$ROOM_HOME/$prof" ]; then
+        mv "$REAL_HOME/$prof" "$ROOM_HOME/$prof" && echo "[MIGRATED] $prof -> $ROOM_HOME/$prof" || true
+    fi
+done
+if [ -d "$REAL_HOME/.local/share/undetected_chromedriver" ] && [ ! -d "$ROOM_HOME/.local/share/undetected_chromedriver" ]; then
+    cp -a "$REAL_HOME/.local/share/undetected_chromedriver" "$ROOM_HOME/.local/share/" || true
+fi
 
 echo "[1/5] Memastikan timezone Asia/Jakarta (WIB) & paket sistem headless browser..."
 sudo timedatectl set-timezone Asia/Jakarta
@@ -49,6 +64,15 @@ Wants=network-online.target
 Type=oneshot
 User=${USER_NAME}
 WorkingDirectory=${APP_DIR}
+Environment="HOME=${ROOM_HOME}"
+Environment="TMPDIR=${ROOM_TMP}"
+Environment="XDG_CONFIG_HOME=${ROOM_HOME}/.config"
+Environment="XDG_CACHE_HOME=${ROOM_HOME}/.cache"
+Environment="XDG_DATA_HOME=${ROOM_HOME}/.local/share"
+Environment="HF_HOME=${HF_CACHE_DIR}"
+Environment="SNA_ROOM_HOME=${ROOM_HOME}"
+Environment="SNA_ROOM_LOCK_DIR=${LOCKS_DIR}"
+PrivateTmp=yes
 ExecStart=/usr/bin/xvfb-run -a --server-args="-screen 0 1920x1080x24" ${VENV_PY} -m server_pipeline.orchestrator --mode fast30
 TimeoutStartSec=2400
 EOF
@@ -77,6 +101,15 @@ Wants=network-online.target
 Type=oneshot
 User=${USER_NAME}
 WorkingDirectory=${APP_DIR}
+Environment="HOME=${ROOM_HOME}"
+Environment="TMPDIR=${ROOM_TMP}"
+Environment="XDG_CONFIG_HOME=${ROOM_HOME}/.config"
+Environment="XDG_CACHE_HOME=${ROOM_HOME}/.cache"
+Environment="XDG_DATA_HOME=${ROOM_HOME}/.local/share"
+Environment="HF_HOME=${HF_CACHE_DIR}"
+Environment="SNA_ROOM_HOME=${ROOM_HOME}"
+Environment="SNA_ROOM_LOCK_DIR=${LOCKS_DIR}"
+PrivateTmp=yes
 ExecStart=/usr/bin/xvfb-run -a --server-args="-screen 0 1920x1080x24" ${VENV_PY} -m server_pipeline.orchestrator --mode daily00
 TimeoutStartSec=7200
 EOF
@@ -103,6 +136,15 @@ After=network-online.target
 Type=oneshot
 User=${USER_NAME}
 WorkingDirectory=${APP_DIR}
+Environment="HOME=${ROOM_HOME}"
+Environment="TMPDIR=${ROOM_TMP}"
+Environment="XDG_CONFIG_HOME=${ROOM_HOME}/.config"
+Environment="XDG_CACHE_HOME=${ROOM_HOME}/.cache"
+Environment="XDG_DATA_HOME=${ROOM_HOME}/.local/share"
+Environment="HF_HOME=${HF_CACHE_DIR}"
+Environment="SNA_ROOM_HOME=${ROOM_HOME}"
+Environment="SNA_ROOM_LOCK_DIR=${LOCKS_DIR}"
+PrivateTmp=yes
 ExecStart=${VENV_PY} -m server_pipeline.orchestrator --mode retrain
 TimeoutStartSec=14400
 EOF

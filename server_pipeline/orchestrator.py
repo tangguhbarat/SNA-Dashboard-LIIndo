@@ -16,6 +16,7 @@ import os
 import sys
 import glob
 import time
+import shutil
 import signal
 import argparse
 import subprocess
@@ -214,6 +215,80 @@ def _ingest_label_and_publish(platforms: list, mode: str, rebuild_sna: bool, dry
     publish_to_data_live_branch(manifest, dry_run=dry_run)
 
 
+ROOM_SLUG = "lii"
+
+
+def _configure_room_environment() -> str:
+    """
+    Isolates HOME, XDG cache/config, and TMPDIR inside `~/rooms/lii` on Linux
+    so browser profiles, chromedriver patches, and /tmp never collide with KemenPU.
+    """
+    if os.name == "nt":
+        return os.path.expanduser("~")
+    parent_dir = os.path.abspath(os.path.join(ROOT_DIR, ".."))
+    rooms_root = os.path.join(parent_dir, "rooms")
+    room_home = os.environ.get("SNA_ROOM_HOME") or os.path.join(rooms_root, ROOM_SLUG)
+    room_tmp = os.path.join(room_home, "tmp")
+    locks_dir = os.environ.get("SNA_ROOM_LOCK_DIR") or os.path.join(rooms_root, "_locks")
+    hf_home = os.environ.get("HF_HOME") or os.path.join(parent_dir, ".cache", "huggingface")
+
+    for d in (
+        room_home,
+        room_tmp,
+        locks_dir,
+        hf_home,
+        os.path.join(room_home, ".config"),
+        os.path.join(room_home, ".cache"),
+        os.path.join(room_home, ".local", "share"),
+    ):
+        os.makedirs(d, exist_ok=True)
+
+    os.environ["HOME"] = room_home
+    os.environ["TMPDIR"] = room_tmp
+    os.environ["XDG_CONFIG_HOME"] = os.path.join(room_home, ".config")
+    os.environ["XDG_CACHE_HOME"] = os.path.join(room_home, ".cache")
+    os.environ["XDG_DATA_HOME"] = os.path.join(room_home, ".local", "share")
+    os.environ["HF_HOME"] = hf_home
+    os.environ["SNA_ROOM_HOME"] = room_home
+    os.environ["SNA_ROOM_LOCK_DIR"] = locks_dir
+    return room_home
+
+
+def _cleanup_room_chrome_caches(room_home: str):
+    """Prunes disposable Chrome cache folders inside this room without touching cookies/sessions."""
+    if os.name == "nt" or not room_home or not os.path.isdir(room_home):
+        return
+    removed = 0
+    for prof in glob.glob(os.path.join(room_home, ".*scraper_profile*")):
+        for rel in (
+            os.path.join("Default", "Cache"),
+            os.path.join("Default", "Code Cache"),
+            os.path.join("Default", "GPUCache"),
+            os.path.join("Default", "Service Worker", "CacheStorage"),
+            "ShaderCache",
+            "GrShaderCache",
+        ):
+            target = os.path.join(prof, rel)
+            if os.path.isdir(target):
+                try:
+                    shutil.rmtree(target, ignore_errors=True)
+                    removed += 1
+                except Exception:
+                    pass
+    now_t = time.time()
+    for tmp_item in glob.glob(os.path.join(room_home, "tmp", ".com.google.Chrome.*")) + glob.glob(
+        os.path.join(room_home, "tmp", "scoped_dir*")
+    ):
+        try:
+            if now_t - os.path.getmtime(tmp_item) > 3600:
+                shutil.rmtree(tmp_item, ignore_errors=True)
+                removed += 1
+        except Exception:
+            pass
+    if removed:
+        print(f"[ROOM CLEANUP] {removed} cache/temp Chrome lama di '{ROOM_SLUG}' dibersihkan (cookies tetap aman).")
+
+
 def main():
     parser = argparse.ArgumentParser(description="LII 24/7 Automated Scraping + IndoBERT + SNA Orchestrator")
     parser.add_argument("--mode", choices=["init", "fast30", "daily00", "retrain"], required=True)
@@ -222,8 +297,9 @@ def main():
     args = parser.parse_args()
 
     now_wib = datetime.now(WIB)
+    room_home = _configure_room_environment()
     print("=" * 72)
-    print(f"LII AUTO-PIPELINE | MODE={args.mode.upper()} | {now_wib.strftime('%Y-%m-%d %H:%M:%S WIB')}")
+    print(f"LII AUTO-PIPELINE | MODE={args.mode.upper()} | ROOM={room_home} | {now_wib.strftime('%Y-%m-%d %H:%M:%S WIB')}")
     print("=" * 72)
 
     with pipeline_file_lock():
@@ -264,6 +340,7 @@ def main():
                     ],
                     stagger_sec=6.0,
                 )
+                _cleanup_room_chrome_caches(room_home)
 
             _ingest_label_and_publish(
                 platforms=["News", "Twitter", "Facebook"],
@@ -293,6 +370,7 @@ def main():
                     ],
                     stagger_sec=6.0,
                 )
+                _cleanup_room_chrome_caches(room_home)
 
             _ingest_label_and_publish(
                 platforms=["YouTube", "Instagram", "Threads", "TikTok"],
