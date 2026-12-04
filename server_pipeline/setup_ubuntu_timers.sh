@@ -47,11 +47,7 @@ if ! "$VENV_PY" -c "import torch, transformers" >/dev/null 2>&1; then
     "$APP_DIR/.venv/bin/pip" install -q transformers safetensors accelerate
 fi
 
-echo "[3/5] Menginisialisasi SQLite Master Warehouse LII & cabang data-live..."
-cd "$APP_DIR"
-"$VENV_PY" -m server_pipeline.orchestrator --mode init
-
-echo "[4/5] Mendaftarkan Systemd Services & Timers LII (Staggered dari KemenPU)..."
+echo "[3/5] Mendaftarkan Systemd Services & Timers LII (Staggered dari KemenPU)..."
 
 # --- A. Siklus 30 Menit pada :15 dan :45 (News, X, Facebook) ---
 sudo tee /etc/systemd/system/lii-fast30.service > /dev/null << EOF
@@ -161,9 +157,13 @@ Persistent=true
 WantedBy=timers.target
 EOF
 
-echo "[5/5] Mengaktifkan seluruh jadwal otomatis LII..."
+echo "[4/5] Mengaktifkan seluruh jadwal otomatis LII..."
 sudo systemctl daemon-reload
 sudo systemctl enable --now lii-fast30.timer lii-daily00.timer lii-retrain.timer
+
+echo "[5/5] Menginisialisasi SQLite Master Warehouse LII & cabang data-live..."
+cd "$APP_DIR"
+"$VENV_PY" -m server_pipeline.orchestrator --mode init
 
 echo "=================================================================="
 echo "SUKSES! Jadwal Otomatis Server LII + KemenPU Aktif Berdampingan:"
