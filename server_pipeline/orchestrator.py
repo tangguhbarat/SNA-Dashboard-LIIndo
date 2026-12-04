@@ -102,8 +102,13 @@ def pipeline_file_lock(lock_path: str = LOCK_PATH, wait_seconds: int = 11500):
         fh.close()
 
 
-def _reset_same_day_window_markers():
-    for pat in [".twitter_windows_done*.json", ".youtube_windows_done*.json"]:
+def _reset_same_day_window_markers(mode: str = "all"):
+    pats = []
+    if mode in ("all", "fast30"):
+        pats.append(".twitter_windows_done*.json")
+    if mode in ("all", "daily00"):
+        pats.append(".youtube_windows_done*.json")
+    for pat in pats:
         for p in glob.glob(os.path.join(SCRAPE_DIR, pat)):
             try:
                 os.remove(p)
@@ -254,39 +259,40 @@ def _configure_room_environment() -> str:
     return room_home
 
 
-def _cleanup_room_chrome_caches(room_home: str):
-    """Prunes disposable Chrome cache folders inside this room without touching cookies/sessions."""
+def _cleanup_room_chrome_caches(room_home: str, profile_globs: list | None = None):
+    """Prunes disposable Chrome cache folders for finished mode profiles without touching cookies/sessions."""
     if os.name == "nt" or not room_home or not os.path.isdir(room_home):
         return
+    globs = profile_globs or [".*scraper_profile*"]
     removed = 0
-    for prof in glob.glob(os.path.join(room_home, ".*scraper_profile*")):
-        for rel in (
-            os.path.join("Default", "Cache"),
-            os.path.join("Default", "Code Cache"),
-            os.path.join("Default", "GPUCache"),
-            os.path.join("Default", "Service Worker", "CacheStorage"),
-            "ShaderCache",
-            "GrShaderCache",
-        ):
-            target = os.path.join(prof, rel)
-            if os.path.isdir(target):
-                try:
-                    shutil.rmtree(target, ignore_errors=True)
-                    removed += 1
-                except Exception:
-                    pass
-    now_t = time.time()
-    for tmp_item in glob.glob(os.path.join(room_home, "tmp", ".com.google.Chrome.*")) + glob.glob(
-        os.path.join(room_home, "tmp", "scoped_dir*")
-    ):
-        try:
-            if now_t - os.path.getmtime(tmp_item) > 3600:
-                shutil.rmtree(tmp_item, ignore_errors=True)
-                removed += 1
-        except Exception:
-            pass
+    for gpat in globs:
+        for prof in glob.glob(os.path.join(room_home, gpat)):
+            for rel in (
+                os.path.join("Default", "Cache"),
+                os.path.join("Default", "Code Cache"),
+                os.path.join("Default", "GPUCache"),
+                os.path.join("Default", "Service Worker", "CacheStorage"),
+                "ShaderCache",
+                "GrShaderCache",
+            ):
+                target = os.path.join(prof, rel)
+                if os.path.isdir(target):
+                    try:
+                        shutil.rmtree(target, ignore_errors=True)
+                        removed += 1
+                    except Exception:
+                        pass
     if removed:
-        print(f"[ROOM CLEANUP] {removed} cache/temp Chrome lama di '{ROOM_SLUG}' dibersihkan (cookies tetap aman).")
+        print(f"[ROOM CLEANUP] {removed} cache Chrome lama di '{ROOM_SLUG}' dibersihkan (cookies tetap aman).")
+
+
+def _compute_until_0600_seconds(now_wib: datetime) -> int:
+    """Computes scraper deadline (~05:45 WIB cutoff) when daily00 starts at midnight."""
+    target_end = now_wib.replace(hour=5, minute=45, second=0, microsecond=0)
+    if now_wib.hour >= 6:
+        target_end = target_end + timedelta(days=1)
+    rem = int((target_end - now_wib).total_seconds())
+    return max(3600, min(20400, rem))
 
 
 def main():
@@ -306,42 +312,42 @@ def main():
         seeded = seed_from_parquet_if_empty()
         print(f"[DB READY] Total korpus di SQLite warehouse LII: {seeded:,} baris")
 
-        if args.mode == "init":
+    if args.mode == "init":
+        with pipeline_file_lock():
             df_active = export_active_parquet()
             rebuild_all_sna_graphs(df_active)
             manifest = write_live_manifest(
                 len(df_active), str(df_active["date_str"].min()), str(df_active["date_str"].max()), mode="init"
             )
             publish_to_data_live_branch(manifest, dry_run=args.dry_run)
-            return
+        return
 
-        if args.mode == "fast30":
-            # Siklus 30 Menit (:15 & :45): News + X + Facebook PARALEL (Estafet Keyword untuk X & FB)
-            since_d = (now_wib - timedelta(days=1)).strftime("%Y-%m-%d")
-            until_d = now_wib.strftime("%Y-%m-%d")
-            if not args.skip_scrape:
-                _reset_same_day_window_markers()
-                fast_target = os.environ.get("FAST30_TARGET_RESULTS", "200")
-                news_target = os.environ.get("FAST30_NEWS_TARGET_RESULTS", "300")
-                fast_env = {
-                    "SCRAPE_SINCE": since_d,
-                    "SCRAPE_UNTIL": until_d,
-                    "TARGET_RESULTS": fast_target,
-                    "COOLDOWN_STAGES": "60,120",
-                }
+    if args.mode == "fast30":
+        # Siklus 30 Menit (:15 & :45 24 Jam): News + X + Facebook PARALEL (bebas jalan bareng daily00)
+        since_d = (now_wib - timedelta(days=1)).strftime("%Y-%m-%d")
+        until_d = now_wib.strftime("%Y-%m-%d")
+        if not args.skip_scrape:
+            _reset_same_day_window_markers("fast30")
+            fast_target = os.environ.get("FAST30_TARGET_RESULTS", "200")
+            news_target = os.environ.get("FAST30_NEWS_TARGET_RESULTS", "300")
+            fast_env = {
+                "SCRAPE_SINCE": since_d,
+                "SCRAPE_UNTIL": until_d,
+                "TARGET_RESULTS": fast_target,
+                "COOLDOWN_STAGES": "60,120",
+            }
 
-                # News + X + Facebook berjalan PARALEL (profil Chrome terpisah, CSV terpisah).
-                # Batas FB 12 menit (720s) + Estafet Keyword agar PU (:00-:13) & LII (:15-:28) tidak antre bentrok.
-                _run_scrapers_parallel(
-                    [
-                        ("run_news_only.py", [], {**fast_env, "TARGET_RESULTS": news_target}, 480),
-                        ("run_twitter_only.py", ["--no-slice", "--relay"], {**fast_env, "TW_RELAY": "1"}, 660),
-                        ("run_facebook_only.py", ["--relay"], {**fast_env, "FB_RELAY": "1"}, int(os.environ.get("FAST30_FB_TIMEOUT", "720"))),
-                    ],
-                    stagger_sec=6.0,
-                )
-                _cleanup_room_chrome_caches(room_home)
+            _run_scrapers_parallel(
+                [
+                    ("run_news_only.py", [], {**fast_env, "TARGET_RESULTS": news_target}, 480),
+                    ("run_twitter_only.py", ["--no-slice", "--relay"], {**fast_env, "TW_RELAY": "1"}, 660),
+                    ("run_facebook_only.py", ["--relay"], {**fast_env, "FB_RELAY": "1"}, int(os.environ.get("FAST30_FB_TIMEOUT", "720"))),
+                ],
+                stagger_sec=6.0,
+            )
+            _cleanup_room_chrome_caches(room_home, [".*tw_scraper_profile*", ".*facebook_scraper_profile*"])
 
+        with pipeline_file_lock():
             _ingest_label_and_publish(
                 platforms=["News", "Twitter", "Facebook"],
                 mode="fast30",
@@ -349,30 +355,32 @@ def main():
                 dry_run=args.dry_run,
             )
 
-        elif args.mode == "daily00":
-            # Siklus 24 Jam Pukul 01:00 WIB: YouTube, Instagram, Threads, TikTok dijalankan PARALEL (kuota tinggi 400/kw)
-            since_d = (now_wib - timedelta(days=2)).strftime("%Y-%m-%d")
-            until_d = now_wib.strftime("%Y-%m-%d")
-            if not args.skip_scrape:
-                _reset_same_day_window_markers()
-                daily_quota = os.environ.get("DAILY00_TARGET_RESULTS", "400")
-                daily_env = {
-                    "SCRAPE_SINCE": since_d,
-                    "SCRAPE_UNTIL": until_d,
-                    "TARGET_RESULTS": daily_quota,
-                }
-                daily_max = int(os.environ.get("DAILY00_MAX_SCRAPE_SEC", "9600"))
-                _run_scrapers_parallel(
-                    [
-                        ("run_youtube_only.py", [], daily_env, min(3600, daily_max)),
-                        ("run_instagram_only.py", [f"--limit={daily_quota}"], daily_env, daily_max),
-                        ("run_threads_only.py", [f"--limit={daily_quota}"], daily_env, min(7200, daily_max)),
-                        ("run_tiktok_only.py", [], daily_env, daily_max),
-                    ],
-                    stagger_sec=6.0,
-                )
-                _cleanup_room_chrome_caches(room_home)
+    elif args.mode == "daily00":
+        # Siklus Malam 00:00 s.d. 06:00 WIB (Paralel dengan KemenPU & fast30): YT, IG, Threads, TikTok
+        since_d = (now_wib - timedelta(days=2)).strftime("%Y-%m-%d")
+        until_d = now_wib.strftime("%Y-%m-%d")
+        if not args.skip_scrape:
+            _reset_same_day_window_markers("daily00")
+            daily_quota = os.environ.get("DAILY00_TARGET_RESULTS", "400")
+            daily_max = int(os.environ.get("DAILY00_MAX_SCRAPE_SEC") or _compute_until_0600_seconds(now_wib))
+            daily_env = {
+                "SCRAPE_SINCE": since_d,
+                "SCRAPE_UNTIL": until_d,
+                "TARGET_RESULTS": daily_quota,
+                "ACCOUNT_LOCK_WAIT_SEC": os.environ.get("DAILY00_LOCK_WAIT_SEC", "10800"),
+            }
+            _run_scrapers_parallel(
+                [
+                    ("run_youtube_only.py", [], daily_env, min(5400, daily_max)),
+                    ("run_instagram_only.py", [f"--limit={daily_quota}"], daily_env, daily_max),
+                    ("run_threads_only.py", [f"--limit={daily_quota}"], daily_env, min(14400, daily_max)),
+                    ("run_tiktok_only.py", [], daily_env, daily_max),
+                ],
+                stagger_sec=6.0,
+            )
+            _cleanup_room_chrome_caches(room_home, [".*ig_scraper_profile*", ".*threads_scraper_profile*", ".*tiktok_scraper_profile*"])
 
+        with pipeline_file_lock():
             _ingest_label_and_publish(
                 platforms=["YouTube", "Instagram", "Threads", "TikTok"],
                 mode="daily00",
@@ -380,7 +388,8 @@ def main():
                 dry_run=args.dry_run,
             )
 
-        elif args.mode == "retrain":
+    elif args.mode == "retrain":
+        with pipeline_file_lock():
             from server_pipeline.weekly_retrain import run_weekly_retraining
             res = run_weekly_retraining(epochs=3)
             print(f"[RETRAIN SUMMARY] {res}")

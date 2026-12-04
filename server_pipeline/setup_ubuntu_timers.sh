@@ -79,10 +79,10 @@ EOF
 
 sudo tee /etc/systemd/system/lii-fast30.timer > /dev/null << 'EOF'
 [Unit]
-Description=Run LII Fast Scraper every 30 minutes (06:15 - 23:45 WIB)
+Description=Run LII Fast Scraper every 30 minutes at :15 and :45 (24/7)
 
 [Timer]
-OnCalendar=*-*-* 06,07,08,09,10,11,12,13,14,15,16,17,18,19,20,21,22,23:15,45:00
+OnCalendar=*-*-* *:15,45:00
 Persistent=false
 RandomizedDelaySec=15
 
@@ -90,10 +90,10 @@ RandomizedDelaySec=15
 WantedBy=timers.target
 EOF
 
-# --- B. Siklus Malam 03:00 - 06:00 WIB (YouTube, IG, Threads, TikTok + Full SNA) ---
+# --- B. Siklus Malam 00:00 - 06:00 WIB (YouTube, IG, Threads, TikTok + Full SNA) ---
 sudo tee /etc/systemd/system/lii-daily00.service > /dev/null << EOF
 [Unit]
-Description=LII Overnight 03:00-06:00 WIB Scraper & SNA Rebuilder (YT, IG, Threads, TikTok)
+Description=LII Overnight 00:00-06:00 WIB Scraper & SNA Rebuilder (YT, IG, Threads, TikTok)
 After=network-online.target
 Wants=network-online.target
 
@@ -111,15 +111,15 @@ Environment="SNA_ROOM_HOME=${ROOM_HOME}"
 Environment="SNA_ROOM_LOCK_DIR=${LOCKS_DIR}"
 PrivateTmp=yes
 ExecStart=/usr/bin/xvfb-run -a --server-args="-screen 0 1920x1080x24" ${VENV_PY} -m server_pipeline.orchestrator --mode daily00
-TimeoutStartSec=10500
+TimeoutStartSec=21600
 EOF
 
 sudo tee /etc/systemd/system/lii-daily00.timer > /dev/null << 'EOF'
 [Unit]
-Description=Run LII Overnight Social Scraper daily at 03:00 WIB (until ~05:55 WIB)
+Description=Run LII Overnight Social Scraper daily at 00:00 WIB (until ~06:00 WIB)
 
 [Timer]
-OnCalendar=*-*-* 03:00:00
+OnCalendar=*-*-* 00:00:00
 Persistent=true
 
 [Install]
@@ -151,10 +151,10 @@ EOF
 
 sudo tee /etc/systemd/system/lii-retrain.timer > /dev/null << 'EOF'
 [Unit]
-Description=Run LII Weekly IndoBERT Retraining every Sunday at 05:45 WIB
+Description=Run LII Weekly IndoBERT Retraining every Sunday at 03:30 WIB
 
 [Timer]
-OnCalendar=Sun *-*-* 05:45:00
+OnCalendar=Sun *-*-* 03:30:00
 Persistent=true
 
 [Install]
