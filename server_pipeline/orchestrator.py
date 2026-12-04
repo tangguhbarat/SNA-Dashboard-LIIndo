@@ -16,8 +16,10 @@ import os
 import sys
 import glob
 import time
+import signal
 import argparse
 import subprocess
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager
 from datetime import datetime, timezone, timedelta
 
@@ -58,7 +60,7 @@ LOCK_PATH = os.path.join(ROOT_DIR, "data", ".pipeline_orchestrator_lii.lock")
 
 
 @contextmanager
-def pipeline_file_lock(lock_path: str = LOCK_PATH, wait_seconds: int = 3600):
+def pipeline_file_lock(lock_path: str = LOCK_PATH, wait_seconds: int = 4500):
     """Cross-platform process lock so daily and fast jobs queue safely."""
     os.makedirs(os.path.dirname(lock_path), exist_ok=True)
     fh = open(lock_path, "a+")
@@ -121,19 +123,64 @@ def _run_scraper_script(script_name: str, extra_args: list, env_overrides: dict,
     env["PYTHONUNBUFFERED"] = "1"
 
     cmd = [sys.executable, script_path] + list(extra_args)
-    print(f"\n[SCRAPER START] {' '.join([script_name] + extra_args)} (timeout={timeout_sec}s)")
+    print(f"\n[SCRAPER START] {' '.join([script_name] + extra_args)} (timeout={timeout_sec}s)", flush=True)
     t0 = time.time()
+    proc = None
     try:
-        res = subprocess.run(cmd, cwd=COLAB_DIR, env=env, timeout=timeout_sec, check=False)
+        popen_kw = dict(cwd=COLAB_DIR, env=env)
+        if os.name != "nt":
+            popen_kw["start_new_session"] = True
+        proc = subprocess.Popen(cmd, **popen_kw)
+        rc = proc.wait(timeout=timeout_sec)
         dt = time.time() - t0
-        print(f"[SCRAPER END] {script_name} exit={res.returncode} ({dt:.1f}s)")
-        return res.returncode == 0
+        print(f"[SCRAPER END] {script_name} exit={rc} ({dt:.1f}s)", flush=True)
+        return rc == 0
     except subprocess.TimeoutExpired:
-        print(f"[SCRAPER TIMEOUT] {script_name} melewati batas {timeout_sec}s -> lanjut ke platform berikutnya (CSV atomik tetap aman).")
+        print(
+            f"[SCRAPER TIMEOUT] {script_name} melewati batas {timeout_sec}s -> menghentikan proses grup dengan aman (CSV atomik & kursor relay tetap aman).",
+            flush=True,
+        )
+        if proc is not None:
+            try:
+                if os.name != "nt":
+                    os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+                    time.sleep(2.0)
+                    os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+                else:
+                    proc.kill()
+            except Exception:
+                pass
         return False
     except Exception as e:
-        print(f"[SCRAPER ERROR] {script_name}: {e}")
+        print(f"[SCRAPER ERROR] {script_name}: {e}", flush=True)
         return False
+
+
+def _run_scrapers_parallel(specs: list, stagger_sec: float = 6.0) -> dict:
+    """
+    Runs multiple independent platform scrapers concurrently.
+    Each spec: (label, callable_fn) or (script_name, extra_args, env_overrides, timeout_sec).
+    """
+    results = {}
+
+    def _launch(idx: int, item: tuple):
+        if idx > 0 and stagger_sec > 0:
+            time.sleep(idx * stagger_sec)
+        if len(item) == 2 and callable(item[1]):
+            lbl, fn = item
+            return lbl, bool(fn())
+        s_name, s_args, s_env, s_timeout = item
+        return s_name, _run_scraper_script(s_name, s_args, s_env, timeout_sec=s_timeout)
+
+    with ThreadPoolExecutor(max_workers=max(1, len(specs))) as pool:
+        futs = [pool.submit(_launch, idx, sp) for idx, sp in enumerate(specs)]
+        for f in as_completed(futs):
+            try:
+                k, ok = f.result()
+                results[k] = ok
+            except Exception as exc:
+                print(f"[PARALLEL SCRAPER ERROR] {exc}", flush=True)
+    return results
 
 
 def _ingest_label_and_publish(platforms: list, mode: str, rebuild_sna: bool, dry_run: bool):
@@ -193,19 +240,30 @@ def main():
             return
 
         if args.mode == "fast30":
+            # Siklus 30 Menit (:15 & :45): News + X + Facebook PARALEL (Estafet Keyword untuk X & FB)
             since_d = (now_wib - timedelta(days=1)).strftime("%Y-%m-%d")
             until_d = now_wib.strftime("%Y-%m-%d")
             if not args.skip_scrape:
                 _reset_same_day_window_markers()
+                fast_target = os.environ.get("FAST30_TARGET_RESULTS", "200")
+                news_target = os.environ.get("FAST30_NEWS_TARGET_RESULTS", "300")
                 fast_env = {
                     "SCRAPE_SINCE": since_d,
                     "SCRAPE_UNTIL": until_d,
-                    "TARGET_RESULTS": os.environ.get("FAST30_TARGET_RESULTS", "40"),
+                    "TARGET_RESULTS": fast_target,
                     "COOLDOWN_STAGES": "60,120",
                 }
-                _run_scraper_script("run_news_only.py", [], {**fast_env, "TARGET_RESULTS": "80"}, timeout_sec=420)
-                _run_scraper_script("run_twitter_only.py", ["--no-slice"], fast_env, timeout_sec=540)
-                _run_scraper_script("run_facebook_only.py", [], fast_env, timeout_sec=540)
+
+                # News + X + Facebook berjalan PARALEL (profil Chrome terpisah, CSV terpisah).
+                # FB diberi jendela terpanjang (~23 menit) + Estafet Keyword agar semua keyword tercover bergiliran.
+                _run_scrapers_parallel(
+                    [
+                        ("run_news_only.py", [], {**fast_env, "TARGET_RESULTS": news_target}, 540),
+                        ("run_twitter_only.py", ["--no-slice", "--relay"], {**fast_env, "TW_RELAY": "1"}, 900),
+                        ("run_facebook_only.py", ["--relay"], {**fast_env, "FB_RELAY": "1"}, int(os.environ.get("FAST30_FB_TIMEOUT", "1380"))),
+                    ],
+                    stagger_sec=6.0,
+                )
 
             _ingest_label_and_publish(
                 platforms=["News", "Twitter", "Facebook"],
@@ -215,19 +273,26 @@ def main():
             )
 
         elif args.mode == "daily00":
+            # Siklus 24 Jam Pukul 01:00 WIB: YouTube, Instagram, Threads, TikTok dijalankan PARALEL (kuota tinggi 400/kw)
             since_d = (now_wib - timedelta(days=2)).strftime("%Y-%m-%d")
             until_d = now_wib.strftime("%Y-%m-%d")
             if not args.skip_scrape:
                 _reset_same_day_window_markers()
+                daily_quota = os.environ.get("DAILY00_TARGET_RESULTS", "400")
                 daily_env = {
                     "SCRAPE_SINCE": since_d,
                     "SCRAPE_UNTIL": until_d,
-                    "TARGET_RESULTS": os.environ.get("DAILY00_TARGET_RESULTS", "60"),
+                    "TARGET_RESULTS": daily_quota,
                 }
-                _run_scraper_script("run_youtube_only.py", [], daily_env, timeout_sec=900)
-                _run_scraper_script("run_instagram_only.py", [], daily_env, timeout_sec=1800)
-                _run_scraper_script("run_threads_only.py", ["--limit=80"], daily_env, timeout_sec=1500)
-                _run_scraper_script("run_tiktok_only.py", [], daily_env, timeout_sec=1500)
+                _run_scrapers_parallel(
+                    [
+                        ("run_youtube_only.py", [], daily_env, 1800),
+                        ("run_instagram_only.py", [f"--limit={daily_quota}"], daily_env, 3600),
+                        ("run_threads_only.py", [f"--limit={daily_quota}"], daily_env, 3000),
+                        ("run_tiktok_only.py", [], daily_env, 3000),
+                    ],
+                    stagger_sec=6.0,
+                )
 
             _ingest_label_and_publish(
                 platforms=["YouTube", "Instagram", "Threads", "TikTok"],

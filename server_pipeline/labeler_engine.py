@@ -209,6 +209,13 @@ def label_unlabeled_batch(
         if final_score == 0.0 and final_sent != "Netral":
             final_score = 0.80 if final_sent == "Positif" else -0.80
 
+        loc_raw = str(r.get("location") or "").strip()
+        if loc_raw.lower() in ("nan", "none"):
+            loc_raw = ""
+        reg_detected = extract_affected_region(txt)
+        if reg_detected == "Nasional / Terpusat" and loc_raw:
+            reg_detected = extract_affected_region(loc_raw)
+
         results.append({
             "norm_url": r["norm_url"],
             "raw_indobert_sentiment": r_sent,
@@ -220,7 +227,7 @@ def label_unlabeled_batch(
             "emotion_9": final_emo,
             "emotion_confidence": round(float(e_conf), 4),
             "emotion_sentiment": EMO_VALENCE_MAP.get(final_emo, final_sent),
-            "detected_region": extract_affected_region(txt),
+            "detected_region": reg_detected,
             "issue_category": extract_issue_category(txt),
         })
 

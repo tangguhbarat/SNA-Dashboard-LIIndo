@@ -729,7 +729,8 @@ def render_tab_sentiment_drilldown(df_filtered, **kwargs):
             (df_display['cleaned_content'] if 'cleaned_content' in df_display.columns else pd.Series('', index=df_display.index)).fillna('').astype(str) + " "
             + (df_display['raw_content'] if 'raw_content' in df_display.columns else pd.Series('', index=df_display.index)).fillna('').astype(str) + " "
             + (df_display['author'] if 'author' in df_display.columns else pd.Series('', index=df_display.index)).fillna('').astype(str) + " "
-            + df_display['detected_region'].astype(str)
+            + df_display['detected_region'].astype(str) + " "
+            + (df_display['location'] if 'location' in df_display.columns else pd.Series('', index=df_display.index)).fillna('').astype(str)
         )
         df_display = df_display[blob.str.contains(q_clean, case=False, na=False, regex=False)]
 
@@ -777,6 +778,16 @@ def render_tab_sentiment_drilldown(df_filtered, **kwargs):
         shares_val = fmt_val(max(row.get('shares', 0), row.get('reposts', 0)))
         date_val = html.escape(str(row.get('date_str', '')))
         reg_val = str(row.get('detected_region', 'Nasional / Terpusat'))
+        loc_val = str(row.get('location', '') or '').strip()
+        if loc_val.lower() in ('nan', 'none', 'null'):
+            loc_val = ''
+        if loc_val:
+            if reg_val and reg_val != 'Nasional / Terpusat' and loc_val.lower() not in reg_val.lower() and reg_val.lower() not in loc_val.lower():
+                pin_label = f"{loc_val} • {reg_val}"
+            else:
+                pin_label = loc_val
+        else:
+            pin_label = reg_val
 
         link_html = (
             f'<a href="{html.escape(post_url)}" target="_blank" rel="noopener noreferrer" '
@@ -794,8 +805,8 @@ def render_tab_sentiment_drilldown(df_filtered, **kwargs):
             f'<div style="width:34px; height:34px; border-radius:50%; background:#0F2942; color:#FFFFFF; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:800; flex-shrink:0;">{initials}</div>'
             f'<div style="min-width:0; flex:1;">'
             f'<div style="font-size:12px; font-weight:700; color:#0F2942; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="{html.escape(author_disp)}">{html.escape(author_disp)}</div>'
-            f'<div style="display:flex; align-items:center; gap:4px; font-size:10px; color:#2563EB; font-weight:600; margin-top:2px; min-width:0;" title="{html.escape(reg_val)}">'
-            f'{pin_svg}<span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{html.escape(reg_val)}</span>'
+            f'<div style="display:flex; align-items:center; gap:4px; font-size:10px; color:#2563EB; font-weight:600; margin-top:2px; min-width:0;" title="{html.escape(pin_label)}">'
+            f'{pin_svg}<span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{html.escape(pin_label)}</span>'
             f'</div>'
             f'</div>'
             f'</div>'

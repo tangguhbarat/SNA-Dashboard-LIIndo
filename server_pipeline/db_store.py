@@ -42,7 +42,7 @@ LEGACY_TOPIC_MAP = {
 }
 
 PARQUET_COLUMNS = [
-    "post_id", "platform", "topic", "keyword", "user_id", "author", "handle", "url",
+    "post_id", "platform", "topic", "keyword", "user_id", "author", "handle", "location", "url",
     "raw_content", "cleaned_content", "hashtags", "mentions", "emojis",
     "created_at", "date", "date_str", "year_month",
     "likes", "comments", "shares", "reposts", "views", "total_engagement", "reach",
@@ -147,6 +147,7 @@ def get_connection(db_path: str = DB_PATH) -> sqlite3.Connection:
             user_id TEXT,
             author TEXT,
             handle TEXT,
+            location TEXT DEFAULT '',
             url TEXT,
             raw_content TEXT,
             cleaned_content TEXT,
@@ -183,6 +184,10 @@ def get_connection(db_path: str = DB_PATH) -> sqlite3.Connection:
     conn.execute("CREATE INDEX IF NOT EXISTS idx_lii_posts_date ON posts(date_str);")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_lii_posts_platform ON posts(platform);")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_lii_posts_topic ON posts(topic);")
+    existing_cols = {r[1] for r in conn.execute("PRAGMA table_info(posts)").fetchall()}
+    if "location" not in existing_cols:
+        conn.execute("ALTER TABLE posts ADD COLUMN location TEXT DEFAULT '';")
+        conn.commit()
     return conn
 
 
@@ -252,6 +257,10 @@ def seed_from_parquet_if_empty(db_path: str = DB_PATH, parquet_path: str = PARQU
         if emj_str.lower() in ("nan", "none"):
             emj_str = ""
 
+        loc_seed = str(row.get("location", "") or "").strip()
+        if loc_seed.lower() in ("nan", "none"):
+            loc_seed = ""
+
         records.append((
             norm_u,
             pid,
@@ -261,6 +270,7 @@ def seed_from_parquet_if_empty(db_path: str = DB_PATH, parquet_path: str = PARQU
             str(row.get("user_id", "") or ""),
             auth,
             str(row.get("handle", "") or ""),
+            loc_seed,
             url_str,
             raw_c,
             clean_c,
@@ -289,8 +299,15 @@ def seed_from_parquet_if_empty(db_path: str = DB_PATH, parquet_path: str = PARQU
 
     conn.executemany(
         """
-        INSERT OR IGNORE INTO posts VALUES (
-            ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
+        INSERT OR IGNORE INTO posts (
+            norm_url, post_id, platform, topic, keyword, user_id, author, handle, location, url,
+            raw_content, cleaned_content, hashtags, mentions, emojis, created_at,
+            likes, comments, shares, reposts, views, total_engagement,
+            raw_indobert_sentiment, predicted_sentiment, sentiment_name, sentiment_label,
+            sentiment_score, emotion, emotion_9, emotion_confidence, emotion_sentiment,
+            date_str, year_month, reach, detected_region, issue_category, is_labeled, updated_at
+        ) VALUES (
+            ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
         )
         """,
         records,
@@ -416,22 +433,25 @@ def ingest_scraped_csvs(platforms=None, scrape_dir: str = SCRAPE_DIR, db_path: s
             tot_eng = likes + comments + shares + reposts
             reach = views + likes * 3 + comments * 5 + shares * 10 + reposts * 10
             h_str, m_str = _extract_entities_str(clean_c)
+            loc_str = str(row.get("location") or "").strip()
+            if loc_str.lower() in ("nan", "none"):
+                loc_str = ""
 
             exists = cur.execute("SELECT is_labeled FROM posts WHERE norm_url = ?", (norm_u,)).fetchone()
             if exists is None:
                 cur.execute(
                     """
                     INSERT INTO posts (
-                        norm_url, post_id, platform, topic, keyword, user_id, author, handle, url,
+                        norm_url, post_id, platform, topic, keyword, user_id, author, handle, location, url,
                         raw_content, cleaned_content, hashtags, mentions, emojis, created_at,
                         likes, comments, shares, reposts, views, total_engagement,
                         date_str, year_month, reach, is_labeled, updated_at
-                    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?)
+                    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?)
                     """,
                     (
                         norm_u, pid, plat, topic_val, kw_str,
                         str(row.get("user_id") or pid or ""),
-                        auth, handle, url_str, clean_c, clean_c, h_str, m_str, "",
+                        auth, handle, loc_str, url_str, clean_c, clean_c, h_str, m_str, "",
                         wib_str, likes, comments, shares, reposts, views, tot_eng,
                         d_str, ym_str, reach, now_iso,
                     ),
@@ -449,10 +469,11 @@ def ingest_scraped_csvs(platforms=None, scrape_dir: str = SCRAPE_DIR, db_path: s
                         views = MAX(views, ?),
                         total_engagement = MAX(total_engagement, ?),
                         reach = MAX(reach, ?),
+                        location = CASE WHEN (location IS NULL OR location = '') AND ? != '' THEN ? ELSE location END,
                         updated_at = ?
                     WHERE norm_url = ?
                     """,
-                    (likes, comments, shares, reposts, views, tot_eng, reach, now_iso, norm_u),
+                    (likes, comments, shares, reposts, views, tot_eng, reach, loc_str, loc_str, now_iso, norm_u),
                 )
                 stats["updated_existing"] += 1
 
@@ -467,7 +488,7 @@ def fetch_unlabeled_posts(limit: int = 10000, db_path: str = DB_PATH) -> list:
     conn = get_connection(db_path)
     conn.row_factory = sqlite3.Row
     rows = conn.execute(
-        "SELECT norm_url, platform, topic, author, raw_content, cleaned_content FROM posts WHERE is_labeled = 0 LIMIT ?",
+        "SELECT norm_url, platform, topic, author, location, raw_content, cleaned_content FROM posts WHERE is_labeled = 0 LIMIT ?",
         (limit,),
     ).fetchall()
     conn.close()

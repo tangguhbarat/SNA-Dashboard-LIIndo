@@ -266,6 +266,7 @@ def _empty_schema_df():
         'keyword': pd.Series(dtype='str'),
         'author': pd.Series(dtype='str'),
         'handle': pd.Series(dtype='str'),
+        'location': pd.Series(dtype='str'),
         'raw_content': pd.Series(dtype='str'),
         'cleaned_content': pd.Series(dtype='str'),
         'url': pd.Series(dtype='str'),
@@ -310,7 +311,7 @@ def _load_fallback_scrape_csvs():
 
 
 _KEEP_PARQUET_COLS = [
-    'platform', 'topic', 'keyword', 'author', 'handle', 'url',
+    'platform', 'topic', 'keyword', 'author', 'handle', 'location', 'url',
     'raw_content', 'cleaned_content', 'emojis',
     'created_at', 'date', 'date_str', 'year_month',
     'likes', 'comments', 'shares', 'reposts', 'views', 'total_engagement', 'reach',
@@ -373,11 +374,12 @@ def _load_main_data_cached(cache_key: str):
     if 'raw_content' not in df.columns:
         df['raw_content'] = df['cleaned_content']
 
-    for col in ['cleaned_content', 'raw_content', 'handle', 'url', 'keyword']:
+    for col in ['cleaned_content', 'raw_content', 'handle', 'url', 'keyword', 'location']:
         if col in df.columns:
             df[col] = df[col].fillna('').astype(str)
         else:
             df[col] = ''
+    df['location'] = df['location'].replace({'nan': '', 'None': '', 'none': '', 'NaN': ''})
 
     if 'author' in df.columns:
         df['author'] = df['author'].fillna(df['handle']).replace('', 'anonim').astype(str)
@@ -458,6 +460,15 @@ def _load_main_data_cached(cache_key: str):
                 df['detected_region'] = 'Nasional / Terpusat'
             if 'issue_category' not in df.columns:
                 df['issue_category'] = 'Isu Umum Kelembagaan Islam'
+
+    if 'location' in df.columns and 'detected_region' in df.columns:
+        _has_loc = (df['location'].str.len() > 1) & (df['detected_region'].astype(str) == 'Nasional / Terpusat')
+        if _has_loc.any():
+            try:
+                from src.tab_sentiment_drilldown import extract_affected_region
+                df.loc[_has_loc, 'detected_region'] = df.loc[_has_loc, 'location'].map(extract_affected_region)
+            except Exception:
+                pass
 
     if 'emotion' in df.columns and 'sentiment_name' in df.columns:
         mismatched = (df['sentiment_name'] == 'Negatif') & (df['emotion'].isin(['Joy', 'Trust', 'Anticipation']))
@@ -550,10 +561,10 @@ def load_main_data():
     _sync_live_data_if_newer()
     for p in [PARQUET_PATH, CSV_PATH, MASTER_PARQUET, MASTER_CSV]:
         if os.path.exists(p):
-            return _load_main_data_cached(f"{p}:{os.path.getmtime(p)}")
+            return _load_main_data_cached(f"v5:{p}:{os.path.getmtime(p)}")
     csv_files = sorted(glob.glob(os.path.join(SCRAPE_DIR, 'scraped_*_Only.csv')))
     sig = "|".join(f"{os.path.basename(f)}:{os.path.getmtime(f)}" for f in csv_files)
-    return _load_main_data_cached(f"scrape:{sig}")
+    return _load_main_data_cached(f"v5:scrape:{sig}")
 
 
 def filter_dataset(df, selected_topic='Semua', selected_platform='Semua', start_date=None, end_date=None):
