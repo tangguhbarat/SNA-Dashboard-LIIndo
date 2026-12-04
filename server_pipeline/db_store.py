@@ -187,7 +187,16 @@ def get_connection(db_path: str = DB_PATH) -> sqlite3.Connection:
     existing_cols = {r[1] for r in conn.execute("PRAGMA table_info(posts)").fetchall()}
     if "location" not in existing_cols:
         conn.execute("ALTER TABLE posts ADD COLUMN location TEXT DEFAULT '';")
-        conn.commit()
+    conn.execute(
+        """
+        UPDATE posts SET location = ''
+        WHERE location != '' AND (
+            LOWER(TRIM(location)) IN ('locations', 'lokasi', 'explore', 'instagram', 'khutbah jumat', 'khutbah jumat bahasa jawa', 'menteri lh', 'mui', 'ahli ugm', 'mengurai akar kehancuran mu')
+            OR (platform = 'News' AND LENGTH(location) > 26)
+        );
+        """
+    )
+    conn.commit()
     return conn
 
 

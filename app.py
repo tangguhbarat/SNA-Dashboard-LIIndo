@@ -403,7 +403,7 @@ with st.sidebar:
     )
     selected_platform = "Semua" if selected_plat_raw == "Semua Platform" else selected_plat_raw
 
-    # 3. Date Range Filter (Default: 1 Januari 2026 s/d Sekarang WIB)
+    # 3. Date Range Filter (Default: Bulan Berjalan WIB agar fokus & ringan)
     today_wib = (datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=7)))).date()
     if len(df_raw) > 0 and 'date' in df_raw.columns and df_raw['date'].notna().any():
         min_date = min(df_raw['date'].min().date(), datetime.date(2026, 1, 1))
@@ -412,15 +412,15 @@ with st.sidebar:
         min_date = datetime.date(2026, 1, 1)
         max_date = today_wib
 
-    default_start = max(min_date, datetime.date(2026, 1, 1))
     default_end = max_date
+    default_start = min(default_end, max(min_date, today_wib.replace(day=1)))
 
     date_range = st.date_input(
         "Rentang Waktu:",
         value=(default_start, default_end),
         min_value=min_date,
         max_value=max_date,
-        help="Rentang waktu analisis data (default: 1 Januari 2026 s/d Sekarang)"
+        help="Rentang waktu analisis data (default: Bulan Ini s/d Sekarang; rentang lebih lama tetap dapat dipilih)"
     )
 
     start_d, end_d = None, None

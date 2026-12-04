@@ -380,6 +380,7 @@ def _load_main_data_cached(cache_key: str):
         else:
             df[col] = ''
     df['location'] = df['location'].replace({'nan': '', 'None': '', 'none': '', 'NaN': ''})
+    df.loc[df['location'].str.strip().str.lower().isin({'locations', 'lokasi', 'explore', 'instagram', 'khutbah jumat', 'khutbah jumat bahasa jawa', 'menteri lh', 'mui', 'ahli ugm', 'mengurai akar kehancuran mu'}), 'location'] = ''
 
     if 'author' in df.columns:
         df['author'] = df['author'].fillna(df['handle']).replace('', 'anonim').astype(str)
@@ -561,10 +562,10 @@ def load_main_data():
     _sync_live_data_if_newer()
     for p in [PARQUET_PATH, CSV_PATH, MASTER_PARQUET, MASTER_CSV]:
         if os.path.exists(p):
-            return _load_main_data_cached(f"v5:{p}:{os.path.getmtime(p)}")
+            return _load_main_data_cached(f"v6:{p}:{os.path.getmtime(p)}")
     csv_files = sorted(glob.glob(os.path.join(SCRAPE_DIR, 'scraped_*_Only.csv')))
     sig = "|".join(f"{os.path.basename(f)}:{os.path.getmtime(f)}" for f in csv_files)
-    return _load_main_data_cached(f"v5:scrape:{sig}")
+    return _load_main_data_cached(f"v6:scrape:{sig}")
 
 
 def filter_dataset(df, selected_topic='Semua', selected_platform='Semua', start_date=None, end_date=None):
