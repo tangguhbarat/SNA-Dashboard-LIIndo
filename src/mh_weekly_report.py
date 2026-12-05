@@ -64,19 +64,48 @@ def _df_sig(df, *extras):
     return (n, d0, d1, int(df.index[0]), int(df.index[-1]), *extras)
 
 
-def _get_slide_metrics(df, selected_topic='Semua', topic_label=None, df_full=None):
+def _resolve_filter_context(kwargs=None):
+    """Mengambil konteks filter aktif dari kwargs atau session_state agar semua slide LII konsisten 100%."""
+    ctx = {}
+    try:
+        ss_ctx = st.session_state.get('_mh_filter_ctx', {})
+        if isinstance(ss_ctx, dict):
+            ctx.update(ss_ctx)
+    except Exception:
+        pass
+    if isinstance(kwargs, dict):
+        for k in ('start_date', 'end_date', 'selected_platform', 'selected_topic', 'df_full'):
+            if kwargs.get(k) is not None:
+                ctx[k] = kwargs[k]
+    return ctx
+
+
+def _fmt_id_date(d, with_year=True):
+    id_m = {1: 'Jan', 2: 'Feb', 3: 'Mar', 4: 'Apr', 5: 'Mei', 6: 'Jun', 7: 'Jul', 8: 'Agu', 9: 'Sep', 10: 'Okt', 11: 'Nov', 12: 'Des'}
+    m_name = id_m.get(d.month, d.strftime('%b'))
+    return f"{d.day:02d} {m_name} {d.year}" if with_year else f"{d.day:02d} {m_name}"
+
+
+def _get_slide_metrics(df, selected_topic='Semua', topic_label=None, df_full=None, **kwargs):
     """
     Extracts dynamic quantitative metrics directly from the filtered dataframe
-    and calculates period-over-period comparison metrics (current vs previous week).
+    and calculates period-over-period comparison metrics (current vs previous window).
     """
+    ctx = _resolve_filter_context(kwargs)
     if topic_label is None:
         topic_label = selected_topic
+    selected_platform = ctx.get('selected_platform', 'Semua') or 'Semua'
+    if df_full is None:
+        df_full = ctx.get('df_full')
+    start_date = ctx.get('start_date')
+    end_date = ctx.get('end_date')
     full_sig = _df_sig(df_full) if df_full is not None else None
-    return _get_slide_metrics_cached(df, _df_sig(df, selected_topic, topic_label, full_sig), selected_topic, topic_label, df_full)
+    cache_key = _df_sig(df, selected_topic, topic_label, selected_platform, str(start_date), str(end_date), full_sig)
+    return _get_slide_metrics_cached(df, cache_key, selected_topic, topic_label, df_full, start_date=start_date, end_date=end_date, selected_platform=selected_platform)
 
 
 @st.cache_data(show_spinner=False, max_entries=16)
-def _get_slide_metrics_cached(_df, _cache_key, selected_topic='Semua', topic_label=None, _df_full=None):
+def _get_slide_metrics_cached(_df, cache_key, selected_topic='Semua', topic_label=None, _df_full=None, start_date=None, end_date=None, selected_platform='Semua'):
     import datetime
     from datetime import timedelta
 
@@ -98,7 +127,6 @@ def _get_slide_metrics_cached(_df, _cache_key, selected_topic='Semua', topic_lab
     reach = int(df['reach'].sum()) if vol > 0 and 'reach' in df.columns else 0
     
     # Evaluasi Sentimen Opini Publik: Murni percakapan warganet di media sosial
-    # Berita daring adalah volume liputan media massa (90% netral/faktual), dipisahkan agar tidak mendilusi sentimen warganet.
     if vol > 0 and 'platform' in df.columns and (df['platform'] != 'News').any() and (df['platform'] == 'News').any():
         sent_mask = (df['platform'] != 'News')
     else:
@@ -110,11 +138,11 @@ def _get_slide_metrics_cached(_df, _cache_key, selected_topic='Semua', topic_lab
     neg_c = int(sent_counts.get('Negatif', 0))
     net_c = int(sent_counts.get('Netral', 0))
 
-    pos_p = round((pos_c / sent_vol) * 100, 1) if sent_vol > 0 else 0
-    neg_p = round((neg_c / sent_vol) * 100, 1) if sent_vol > 0 else 0
-    net_p = round((net_c / sent_vol) * 100, 1) if sent_vol > 0 else 0
+    pos_p = round((pos_c / sent_vol) * 100, 1) if sent_vol > 0 else 0.0
+    neg_p = round((neg_c / sent_vol) * 100, 1) if sent_vol > 0 else 0.0
+    net_p = round((net_c / sent_vol) * 100, 1) if sent_vol > 0 else 0.0
 
-    # Emotion distributions (IndoBERT 9 Classes) - Mengukur Suasana Emosi Warganet
+    # Emotion distributions (IndoBERT 9 Classes)
     if sent_vol > 0 and 'emotion' in df.columns:
         emo_s = df.loc[sent_mask, 'emotion']
         emo_pcts = (emo_s.value_counts(normalize=True) * 100).round(1).to_dict()
@@ -138,7 +166,7 @@ def _get_slide_metrics_cached(_df, _cache_key, selected_topic='Semua', topic_lab
         top_emo_p = 0
         aff_pcts = {}
 
-    # Platform aggregation (zero lambda, minimal columns)
+    # Platform aggregation
     if vol > 0 and 'platform' in df.columns:
         s_col = df['sentiment_name'] if 'sentiment_name' in df.columns else pd.Series('Netral', index=df.index)
         grp_p = pd.DataFrame({
@@ -161,8 +189,8 @@ def _get_slide_metrics_cached(_df, _cache_key, selected_topic='Semua', topic_lab
 
     # Top Keywords
     top_kws = df['keyword'].value_counts().head(10).to_dict() if vol > 0 and 'keyword' in df.columns else {}
-    top_kw_1 = list(top_kws.keys())[0] if top_kws else "Isu Kebijakan"
-    top_kw_2 = list(top_kws.keys())[1] if len(top_kws) > 1 else "Implementasi Lapangan"
+    top_kw_1 = list(top_kws.keys())[0] if top_kws else ("Tidak ada data" if vol == 0 else "Isu Keumatan")
+    top_kw_2 = list(top_kws.keys())[1] if len(top_kws) > 1 else ("-" if vol == 0 else "Program Sosial")
 
     # Topic display title — Lembaga Islam Indonesia (NU, Muhammadiyah & BAZNAS)
     t_clean = str(topic_label).replace('_', ' ')
@@ -192,7 +220,7 @@ def _get_slide_metrics_cached(_df, _cache_key, selected_topic='Semua', topic_lab
         kw_note = f"Cakupan keyword untuk {t_clean}"
 
     # -------------------------------------------------------------
-    # PERIOD-OVER-PERIOD COMPARATIVE METRICS (CURRENT WEEK VS PREVIOUS WEEK)
+    # PERIOD-OVER-PERIOD COMPARATIVE METRICS (STRICTLY RESPECTING FILTER)
     # -------------------------------------------------------------
     if 'date' in df.columns and len(df['date'].dropna()) > 0:
         d_series = pd.to_datetime(df['date'], errors='coerce').dropna()
@@ -201,30 +229,33 @@ def _get_slide_metrics_cached(_df, _cache_key, selected_topic='Semua', topic_lab
     else:
         d_series = pd.Series(dtype='datetime64[ns]')
 
-    if len(d_series) > 0:
+    if start_date is not None and end_date is not None:
+        start_d = pd.to_datetime(start_date).date()
+        end_d = pd.to_datetime(end_date).date()
+    elif len(d_series) > 0:
         start_d = d_series.min().date()
         end_d = d_series.max().date()
+    elif df_full is not None and len(df_full) > 0 and 'date' in df_full.columns and len(df_full['date'].dropna()) > 0:
+        end_d = pd.to_datetime(df_full['date'], errors='coerce').dropna().max().date()
+        start_d = end_d
     else:
-        start_d = datetime.date(2026, 11, 9)
-        end_d = datetime.date(2026, 11, 15)
+        end_d = datetime.date.today()
+        start_d = end_d
+
+    if end_d < start_d:
+        start_d, end_d = end_d, start_d
 
     n_days = max(1, (end_d - start_d).days + 1)
     prev_end = start_d - timedelta(days=1)
     prev_start = prev_end - timedelta(days=n_days - 1)
-    
-    def _fmt_id_date(d, with_year=True):
-        id_m = {1: 'Jan', 2: 'Feb', 3: 'Mar', 4: 'Apr', 5: 'Mei', 6: 'Jun', 7: 'Jul', 8: 'Agu', 9: 'Sep', 10: 'Okt', 11: 'Nov', 12: 'Des'}
-        m_name = id_m.get(d.month, d.strftime('%b'))
-        return f"{d.day:02d} {m_name} {d.year}" if with_year else f"{d.day:02d} {m_name}"
 
-    cur_str = f"{_fmt_id_date(start_d, False)} – {_fmt_id_date(end_d, True)}"
-    prev_str = f"{_fmt_id_date(prev_start, False)} – {_fmt_id_date(prev_end, True)}"
-
-    # Period-over-Period (PoP) comparison window (n_days vs identical n_days preceding start_d)
+    cur_str = _fmt_id_date(start_d, True) if start_d == end_d else f"{_fmt_id_date(start_d, False)} – {_fmt_id_date(end_d, True)}"
+    prev_str = _fmt_id_date(prev_start, True) if prev_start == prev_end else f"{_fmt_id_date(prev_start, False)} – {_fmt_id_date(prev_end, True)}"
     is_official_week = False
 
+    filantropi_pat = r'\b(?:baznas|baznaz|lazismu|lazisnu|nu\s+care|zakat|infak|sedekah|beasiswa|bantuan|kemanusiaan|santunan|amal\s+usaha|pesantren|sekolah\s+muhammadiyah)\b'
     full_data = df_full if (df_full is not None and len(df_full) > 0) else df
-    content_series_eval = None
+    prev_slice = pd.DataFrame()
     if full_data is not None and len(full_data) > 0:
         if 'date_only' in full_data.columns:
             full_dates_only = full_data['date_only']
@@ -233,46 +264,96 @@ def _get_slide_metrics_cached(_df, _cache_key, selected_topic='Semua', topic_lab
         elif 'created_at' in full_data.columns:
             full_dates_only = pd.to_datetime(full_data['created_at'].astype(str).str.replace(' WIB', ''), errors='coerce').dt.date
         else:
-            full_dates_only = pd.Series(start_d, index=full_data.index)
+            full_dates_only = pd.Series(end_d, index=full_data.index)
 
+        prev_mask = (full_dates_only >= prev_start) & (full_dates_only <= prev_end)
+        if selected_platform and selected_platform != 'Semua' and 'platform' in full_data.columns:
+            prev_mask = prev_mask & (full_data['platform'] == selected_platform)
         if selected_topic and selected_topic not in ('Semua', 'Semua Topik') and 'topic' in full_data.columns:
-            topic_mask = (full_data['topic'] == selected_topic)
-        else:
-            topic_mask = pd.Series(True, index=full_data.index)
+            prev_mask = prev_mask & (full_data['topic'] == selected_topic)
+        prev_slice = full_data[prev_mask]
 
-        cur_mask = topic_mask & (full_dates_only >= start_d) & (full_dates_only <= end_d)
-        prev_mask = topic_mask & (full_dates_only >= prev_start) & (full_dates_only <= prev_end)
+    if vol == 0:
+        vol_lembaga = 0
+        vol_lembaga_prev = len(prev_slice)
+        vol_lembaga_delta_pct = -100.0 if vol_lembaga_prev > 0 else 0.0
+        vol_lembaga_sub = f"0 data pada {_fmt_id_date(start_d, False)}" + (f" (sblm: {vol_lembaga_prev:,})".replace(',', '.') if vol_lembaga_prev > 0 else "")
+        vol_lembaga_display = "0"
 
-        filantropi_pat = r'\b(?:baznas|baznaz|lazismu|lazisnu|nu\s+care|zakat|infak|sedekah|beasiswa|bantuan|kemanusiaan|santunan|amal\s+usaha|pesantren|sekolah\s+muhammadiyah)\b'
-        if selected_topic in ('Semua', 'Semua Topik', None) and 'topic' in full_data.columns:
-            l_cur_mask = cur_mask & full_data['topic'].isin(['Nahdlatul_Ulama', 'Muhammadiyah'])
-            l_prev_mask = prev_mask & full_data['topic'].isin(['Nahdlatul_Ulama', 'Muhammadiyah'])
-            m_cur_mask = cur_mask & (full_data['topic'] == 'BAZNAS')
-            m_prev_mask = prev_mask & (full_data['topic'] == 'BAZNAS')
-            if int(m_cur_mask.sum()) == 0 and 'cleaned_content' in full_data.columns:
-                active_union = cur_mask | prev_mask
-                fil_hits = pd.Series(False, index=full_data.index)
-                fil_hits.loc[active_union] = full_data.loc[active_union, 'cleaned_content'].fillna('').astype(str).str.contains(filantropi_pat, case=False, na=False)
-                m_cur_mask = cur_mask & fil_hits
-                m_prev_mask = prev_mask & fil_hits
-                del active_union, fil_hits
+        eng_total = 0
+        eng_total_prev = int(prev_slice['total_engagement'].sum()) if len(prev_slice) > 0 and 'total_engagement' in prev_slice.columns else 0
+        eng_delta_pct = -100.0 if eng_total_prev > 0 else 0.0
+        eng_display = "0"
+        eng_sub = "tidak ada interaksi" + (f" (sblm: {fmt_val(eng_total_prev)})" if eng_total_prev > 0 else "")
+
+        neg_c_l = 0
+        neg_p_lembaga = 0.0
+        neg_p_lembaga_prev = 0.0
+        neg_lembaga_sub = "tidak ada data pada rentang ini"
+        neg_p_lembaga_display = "0,0"
+
+        peak_neg_count = 0
+        peak_neg_day = _fmt_id_date(start_d, False)
+        peak_neg_sub = f"tidak ada data ({peak_neg_day})"
+
+        vol_menteri = 0
+        vol_menteri_prev = 0
+        vol_menteri_delta_pct = 0.0
+        vol_menteri_sub = f"0 data pada {_fmt_id_date(start_d, False)}"
+        vol_menteri_display = "0"
+
+        eng_menteri = 0
+        eng_menteri_prev = 0
+        eng_menteri_display = "0"
+        eng_menteri_sub = "tidak ada interaksi"
+
+        neg_c_m = 0
+        neg_p_menteri = 0.0
+        neg_p_menteri_prev = 0.0
+        neg_menteri_sub = "tidak ada data pada rentang ini"
+        neg_p_menteri_display = "0,0"
+
+        headline_title = f"Belum Ada Data pada Periode {cur_str}"
+        guide_text = f"Tidak ada rekaman yang cocok dengan filter ({cur_str}, Platform: {selected_platform}, Topik: {t_short}). Ubah rentang tanggal atau filter di sidebar."
+    else:
+        # Data periode aktif berasal 100% dari df yang sudah difilter sidebar (topik + platform + tanggal)
+        if selected_topic in ('Semua', 'Semua Topik', None) and 'topic' in df.columns:
+            l_cur = df[df['topic'].isin(['Nahdlatul_Ulama', 'Muhammadiyah'])]
+            if len(l_cur) == 0:
+                l_cur = df
+            m_cur = df[df['topic'] == 'BAZNAS']
+            if len(m_cur) == 0 and 'cleaned_content' in df.columns:
+                m_cur = df[df['cleaned_content'].fillna('').astype(str).str.contains(filantropi_pat, case=False, na=False)]
         else:
-            l_cur_mask = cur_mask
-            l_prev_mask = prev_mask
-            if 'cleaned_content' in full_data.columns:
-                active_union = cur_mask | prev_mask
-                fil_hits = pd.Series(False, index=full_data.index)
-                fil_hits.loc[active_union] = full_data.loc[active_union, 'cleaned_content'].fillna('').astype(str).str.contains(filantropi_pat, case=False, na=False)
-                m_cur_mask = cur_mask & fil_hits
-                m_prev_mask = prev_mask & fil_hits
-                del active_union, fil_hits
+            l_cur = df
+            if selected_topic == 'BAZNAS':
+                m_cur = df
+            elif 'cleaned_content' in df.columns:
+                m_cur = df[df['cleaned_content'].fillna('').astype(str).str.contains(filantropi_pat, case=False, na=False)]
             else:
-                m_cur_mask = cur_mask
-                m_prev_mask = prev_mask
+                m_cur = df
 
-        l_cur_cnt = int(l_cur_mask.sum())
-        vol_lembaga = l_cur_cnt if l_cur_cnt > 0 else vol
-        vol_lembaga_prev = int(l_prev_mask.sum())
+        if len(prev_slice) > 0 and selected_topic in ('Semua', 'Semua Topik', None) and 'topic' in prev_slice.columns:
+            l_prev = prev_slice[prev_slice['topic'].isin(['Nahdlatul_Ulama', 'Muhammadiyah'])]
+            if len(l_prev) == 0:
+                l_prev = prev_slice
+            m_prev = prev_slice[prev_slice['topic'] == 'BAZNAS']
+            if len(m_prev) == 0 and 'cleaned_content' in prev_slice.columns:
+                m_prev = prev_slice[prev_slice['cleaned_content'].fillna('').astype(str).str.contains(filantropi_pat, case=False, na=False)]
+        elif len(prev_slice) > 0:
+            l_prev = prev_slice
+            if selected_topic == 'BAZNAS':
+                m_prev = prev_slice
+            elif 'cleaned_content' in prev_slice.columns:
+                m_prev = prev_slice[prev_slice['cleaned_content'].fillna('').astype(str).str.contains(filantropi_pat, case=False, na=False)]
+            else:
+                m_prev = prev_slice
+        else:
+            l_prev = prev_slice.head(0)
+            m_prev = prev_slice.head(0)
+
+        vol_lembaga = len(l_cur)
+        vol_lembaga_prev = len(l_prev)
         vol_lembaga_diff = vol_lembaga - vol_lembaga_prev
         vol_lembaga_delta_pct = round((vol_lembaga_diff / max(1, vol_lembaga_prev) * 100), 1) if vol_lembaga_prev > 0 else 0.0
         if vol_lembaga_prev > 0:
@@ -281,11 +362,11 @@ def _get_slide_metrics_cached(_df, _cache_key, selected_topic='Semua', topic_lab
             else:
                 vol_lembaga_sub = f"turun {abs(vol_lembaga_delta_pct):.0f}% dari {vol_lembaga_prev:,}".replace(',', '.')
         else:
-            vol_lembaga_sub = "periode aktif"
+            vol_lembaga_sub = f"periode {cur_str}" if n_days == 1 else f"{n_days} hari aktif"
         vol_lembaga_display = f"{vol_lembaga:,}".replace(',', '.')
 
-        eng_total = int(full_data.loc[cur_mask, 'total_engagement'].sum()) if 'total_engagement' in full_data.columns else eng
-        eng_total_prev = int(full_data.loc[prev_mask, 'total_engagement'].sum()) if 'total_engagement' in full_data.columns else 0
+        eng_total = eng
+        eng_total_prev = int(prev_slice['total_engagement'].sum()) if len(prev_slice) > 0 and 'total_engagement' in prev_slice.columns else 0
         eng_diff = eng_total - eng_total_prev
         eng_delta_pct = round((eng_diff / max(1, eng_total_prev) * 100), 1) if eng_total_prev > 0 else 0.0
         eng_display = fmt_val(eng_total)
@@ -295,11 +376,11 @@ def _get_slide_metrics_cached(_df, _cache_key, selected_topic='Semua', topic_lab
             else:
                 eng_sub = f"turun {abs(eng_delta_pct):.0f}% dari {fmt_val(eng_total_prev)}"
         else:
-            eng_sub = "total interaksi"
+            eng_sub = "total interaksi aktif"
 
-        neg_c_l = int((full_data.loc[l_cur_mask, 'sentiment_name'] == 'Negatif').sum()) if l_cur_cnt > 0 and 'sentiment_name' in full_data.columns else neg_c
+        neg_c_l = int((l_cur['sentiment_name'] == 'Negatif').sum()) if len(l_cur) > 0 and 'sentiment_name' in l_cur.columns else 0
         neg_p_lembaga = round((neg_c_l / max(1, vol_lembaga) * 100), 1) if vol_lembaga > 0 else 0.0
-        neg_c_l_prev = int((full_data.loc[l_prev_mask, 'sentiment_name'] == 'Negatif').sum()) if vol_lembaga_prev > 0 and 'sentiment_name' in full_data.columns else 0
+        neg_c_l_prev = int((l_prev['sentiment_name'] == 'Negatif').sum()) if vol_lembaga_prev > 0 and 'sentiment_name' in l_prev.columns else 0
         neg_p_lembaga_prev = round((neg_c_l_prev / max(1, vol_lembaga_prev) * 100), 1) if vol_lembaga_prev > 0 else 0.0
         if vol_lembaga_prev > 0:
             if neg_p_lembaga >= neg_p_lembaga_prev:
@@ -307,28 +388,29 @@ def _get_slide_metrics_cached(_df, _cache_key, selected_topic='Semua', topic_lab
             else:
                 neg_lembaga_sub = f"turun dari {str(neg_p_lembaga_prev).replace('.', ',')}%"
         else:
-            neg_lembaga_sub = f"{str(neg_p_lembaga).replace('.', ',')}% kritik"
+            neg_lembaga_sub = f"{neg_c_l:,} kritik dari {vol_lembaga:,}".replace(',', '.')
         neg_p_lembaga_display = f"{neg_p_lembaga}".replace('.', ',')
 
         # Puncak Negatif
-        if l_cur_cnt > 0 and 'sentiment_name' in full_data.columns:
-            neg_l_mask = l_cur_mask & (full_data['sentiment_name'] == 'Negatif')
-            neg_by_day = full_dates_only[neg_l_mask].value_counts()
+        if len(l_cur) > 0 and 'sentiment_name' in l_cur.columns:
+            l_dates_only = l_cur['date_only'] if 'date_only' in l_cur.columns else pd.to_datetime(l_cur['date'], errors='coerce').dt.date
+            neg_by_day = l_dates_only[l_cur['sentiment_name'] == 'Negatif'].value_counts()
             if len(neg_by_day) > 0:
                 peak_date = neg_by_day.idxmax()
                 peak_neg_count = int(neg_by_day.max())
-                peak_neg_day = peak_date.strftime('%d %b') if hasattr(peak_date, 'strftime') else str(peak_date)
+                peak_neg_day = _fmt_id_date(peak_date, with_year=False) if hasattr(peak_date, 'strftime') else str(peak_date)
+                peak_neg_sub = f"lembaga, {peak_neg_day}; puncak kritik"
             else:
                 peak_neg_count = 0
-                peak_neg_day = start_d.strftime('%d %b')
-            del neg_l_mask, neg_by_day
+                peak_neg_day = _fmt_id_date(start_d, with_year=False)
+                peak_neg_sub = f"lembaga, {peak_neg_day}; 0 kritik"
         else:
             peak_neg_count = 0
-            peak_neg_day = start_d.strftime('%d %b')
-        peak_neg_sub = f"lembaga, {peak_neg_day}; puncak kritik"
+            peak_neg_day = _fmt_id_date(start_d, with_year=False)
+            peak_neg_sub = f"tidak ada data ({peak_neg_day})"
 
-        vol_menteri = int(m_cur_mask.sum())
-        vol_menteri_prev = int(m_prev_mask.sum())
+        vol_menteri = len(m_cur)
+        vol_menteri_prev = len(m_prev)
         vol_menteri_diff = vol_menteri - vol_menteri_prev
         vol_menteri_delta_pct = round((vol_menteri_diff / max(1, vol_menteri_prev) * 100), 1) if vol_menteri_prev > 0 else 0.0
         if vol_menteri_prev > 0:
@@ -337,17 +419,20 @@ def _get_slide_metrics_cached(_df, _cache_key, selected_topic='Semua', topic_lab
             else:
                 vol_menteri_sub = f"turun {abs(vol_menteri_delta_pct):.0f}% dari {vol_menteri_prev:,}".replace(',', '.')
         else:
-            vol_menteri_sub = "-"
+            vol_menteri_sub = f"{vol_menteri:,} sebutan".replace(',', '.')
         vol_menteri_display = f"{vol_menteri:,}".replace(',', '.')
 
-        eng_menteri = int(full_data.loc[m_cur_mask, 'total_engagement'].sum()) if 'total_engagement' in full_data.columns else 0
-        eng_menteri_prev = int(full_data.loc[m_prev_mask, 'total_engagement'].sum()) if 'total_engagement' in full_data.columns else 0
+        eng_menteri = int(m_cur['total_engagement'].sum()) if len(m_cur) > 0 and 'total_engagement' in m_cur.columns else 0
+        eng_menteri_prev = int(m_prev['total_engagement'].sum()) if len(m_prev) > 0 and 'total_engagement' in m_prev.columns else 0
         eng_menteri_display = fmt_val(eng_menteri)
-        eng_menteri_sub = f"naik dari {fmt_val(eng_menteri_prev)}" if eng_menteri >= eng_menteri_prev else f"turun dari {fmt_val(eng_menteri_prev)}"
+        if vol_menteri_prev > 0:
+            eng_menteri_sub = f"naik dari {fmt_val(eng_menteri_prev)}" if eng_menteri >= eng_menteri_prev else f"turun dari {fmt_val(eng_menteri_prev)}"
+        else:
+            eng_menteri_sub = "interaksi filantropi"
 
-        neg_c_m = int((full_data.loc[m_cur_mask, 'sentiment_name'] == 'Negatif').sum()) if vol_menteri > 0 and 'sentiment_name' in full_data.columns else 0
+        neg_c_m = int((m_cur['sentiment_name'] == 'Negatif').sum()) if vol_menteri > 0 and 'sentiment_name' in m_cur.columns else 0
         neg_p_menteri = round((neg_c_m / max(1, vol_menteri) * 100), 1) if vol_menteri > 0 else 0.0
-        neg_c_m_prev = int((full_data.loc[m_prev_mask, 'sentiment_name'] == 'Negatif').sum()) if vol_menteri_prev > 0 and 'sentiment_name' in full_data.columns else 0
+        neg_c_m_prev = int((m_prev['sentiment_name'] == 'Negatif').sum()) if vol_menteri_prev > 0 and 'sentiment_name' in m_prev.columns else 0
         neg_p_menteri_prev = round((neg_c_m_prev / max(1, vol_menteri_prev) * 100), 1) if vol_menteri_prev > 0 else 0.0
         if vol_menteri_prev > 0:
             if neg_p_menteri <= neg_p_menteri_prev:
@@ -355,51 +440,13 @@ def _get_slide_metrics_cached(_df, _cache_key, selected_topic='Semua', topic_lab
             else:
                 neg_menteri_sub = f"naik dari {str(neg_p_menteri_prev).replace('.', ',')}%"
         else:
-            neg_menteri_sub = f"{str(neg_p_menteri).replace('.', ',')}% kritik"
+            neg_menteri_sub = f"{neg_c_m:,} kritik dari {vol_menteri:,}".replace(',', '.') if vol_menteri > 0 else "0 kritik"
         neg_p_menteri_display = f"{neg_p_menteri}".replace('.', ',')
 
-        if 'cleaned_content' in full_data.columns:
-            content_series_eval = full_data.loc[cur_mask, 'cleaned_content'].fillna('').astype(str)
+        headline_title = f"Dinamika Opini Publik LII • {cur_str}"
+        guide_text = f"Temuan dinamis LII ({cur_str} vs pembanding {prev_str}). Pita biru: prioritas."
 
-        headline_title = "Dinamika Opini Publik Kelembagaan, Pendidikan, Filantropi Zakat & Akuntabilitas"
-        guide_text = f"Enam temuan komparatif LII ({cur_str} vs pembanding {prev_str}). Pita biru: prioritas."
-        del full_dates_only, topic_mask, cur_mask, prev_mask, l_cur_mask, l_prev_mask, m_cur_mask, m_prev_mask
-    else:
-        vol_lembaga = vol
-        vol_lembaga_prev = 0
-        vol_lembaga_delta_pct = 0.0
-        vol_lembaga_sub = "periode aktif"
-        vol_lembaga_display = f"{vol:,}"
-        eng_total = eng
-        eng_total_prev = 0
-        eng_delta_pct = 0.0
-        eng_sub = "total interaksi"
-        eng_display = fmt_val(eng)
-        neg_p_lembaga = neg_p
-        neg_p_lembaga_prev = 0.0
-        neg_lembaga_sub = f"{neg_p}% kritik"
-        neg_p_lembaga_display = f"{neg_p}".replace('.', ',')
-        neg_c_l = neg_c
-        peak_neg_count = neg_c
-        peak_neg_day = start_d.strftime('%d %b')
-        peak_neg_sub = f"lembaga, {peak_neg_day}"
-        vol_menteri = 0
-        vol_menteri_prev = 0
-        vol_menteri_delta_pct = 0.0
-        vol_menteri_sub = "-"
-        vol_menteri_display = "0"
-        eng_menteri = 0
-        eng_menteri_prev = 0
-        eng_menteri_sub = "-"
-        eng_menteri_display = "0"
-        neg_p_menteri = 0.0
-        neg_p_menteri_prev = 0.0
-        neg_menteri_sub = "-"
-        neg_p_menteri_display = "0"
-        headline_title = "Monitoring Komprehensif Opini Publik"
-        guide_text = f"Enam temuan komparatif ({cur_str} vs pembanding {prev_str}). Pita biru: prioritas."
-
-    # Platform Terpadat (Dinamis dari korpus aktif)
+    # Platform Terpadat
     if vol > 0 and 'platform' in df.columns:
         plat_counts = df['platform'].value_counts()
         top_plat_name = plat_counts.index[0]
@@ -408,25 +455,18 @@ def _get_slide_metrics_cached(_df, _cache_key, selected_topic='Semua', topic_lab
         top_plat_name = "Multiplatform"
         top_plat_vol = 0
 
-    # Isu Terbesar berbasis frekuensi klaster isu riil di korpus aktif
-    if content_series_eval is None:
-        content_series_eval = df['cleaned_content'].fillna('').astype(str) if 'cleaned_content' in df.columns else pd.Series(dtype=str)
-    issue_patterns = [
-        ('Filantropi Zakat & Kemanusiaan', r'\b(?:baznas|baznaz|lazismu|lazisnu|zakat|infak|sedekah|bantuan|kemanusiaan|bencana|santunan)\b'),
-        ('Pendidikan, Pesantren & Sekolah', r'\b(?:pesantren|santri|sekolah\s+muhammadiyah|universitas\s+muhammadiyah|madrasah|beasiswa|pendidikan)\b'),
-        ('Kelembagaan & Konsolidasi', r'\b(?:pbnu|pp\s+muhammadiyah|baznas\s+ri|muktamar|tanwir|harlah|milad|konsolidasi)\b'),
-        ('Organisasi Otonom & Kader', r'\b(?:ansor|banser|muslimat|fatayat|aisyiyah|pemuda\s+muhammadiyah|imm|nahdliyin)\b'),
-        ('Kesehatan & Ekonomi Umat', r'\b(?:amal\s+usaha|pku|rumah\s+sehat|kesehatan|umkm|ekonomi\s+umat|pemberdayaan|wakaf)\b'),
-        ('Tata Kelola & Isu Publik', r'\b(?:tambang|konsesi|politik|audit|transparansi|akuntabilitas|hisab|rukyat|moderasi)\b')
-    ]
-    top_issue_name = "Filantropi Zakat & Kemanusiaan"
+    # Isu Terbesar berbasis penemuan NMF dinamis murni (bukan 6 preset statis)
+    top_issue_name = top_kw_1.title() if vol > 0 and top_kw_1 and top_kw_1 != '-' else ("Tidak ada data" if vol == 0 else "Keumatan & Sosial")
     top_issue_vol = 0
-    if len(content_series_eval) > 0:
-        for iname, ipat in issue_patterns:
-            ivol = int(content_series_eval.str.contains(ipat, flags=re.I, na=False).sum())
-            if ivol > top_issue_vol:
-                top_issue_vol = ivol
-                top_issue_name = iname
+    if vol > 0:
+        try:
+            dyn_top1 = _discover_dynamic_issues(df, max_topics=1)
+            if dyn_top1:
+                top_issue_name = dyn_top1[0]['short']
+                top_issue_vol = dyn_top1[0]['vol']
+                headline_title = f"Isu {top_issue_name} Mendominasi Percakapan ({cur_str})"
+        except Exception:
+            pass
         
     return {
         'vol': vol,
@@ -490,6 +530,8 @@ def _get_slide_metrics_cached(_df, _cache_key, selected_topic='Semua', topic_lab
         'top_issue_vol': top_issue_vol,
         'headline_title': headline_title,
         'guide_text': guide_text,
+        'start_d_obj': start_d,
+        'end_d_obj': end_d,
         'start_str': _fmt_id_date(start_d, False),
         'end_str': _fmt_id_date(end_d, True),
         'cur_str': cur_str,
@@ -873,19 +915,19 @@ Pemantauan opini publik, percakapan warganet multiplatform (7 saluran), inferens
 <div style="font-size:10.5px; font-weight:700; color:#475569; letter-spacing:0.5px; text-transform:uppercase;">PERJALANAN TREN NEGATIF HARIAN (INDOBERT)</div>
 </div>""")
         
-        # Calculate daily negative trend from df
+        # Calculate daily negative trend strictly from df (no synthetic arrays)
         if m['vol'] > 0 and 'date' in df.columns:
             neg_df = df[df['sentiment_name'] == 'Negatif']
             daily_neg = neg_df.groupby(neg_df['date'].dt.date).size().tail(10)
-            if len(daily_neg) > 1:
-                x_dates = [d.strftime('%d %b') for d in daily_neg.index]
+            if len(daily_neg) >= 1:
+                x_dates = [_fmt_id_date(d, False) for d in daily_neg.index]
                 y_counts = daily_neg.values.tolist()
             else:
-                x_dates = ['H-6', 'H-5', 'H-4', 'H-3', 'H-2', 'H-1', 'Hari Ini']
-                y_counts = [int(m['neg_c'] * r) for r in [0.12, 0.15, 0.18, 0.14, 0.16, 0.13, 0.12]]
+                x_dates = [m['start_str']]
+                y_counts = [0]
         else:
-            x_dates = ['H-6', 'H-5', 'H-4', 'H-3', 'H-2', 'H-1', 'Hari Ini']
-            y_counts = [10, 20, 15, 25, 30, 20, 15]
+            x_dates = [m['start_str']]
+            y_counts = [0]
 
         fig_line = go.Figure()
         fig_line.add_trace(go.Scatter(
@@ -928,140 +970,379 @@ Pemantauan opini publik, percakapan warganet multiplatform (7 saluran), inferens
     render_mh_footer(f"Korpus Data Terfilter ({m['vol']:,} rekaman) • Model Evaluasi IndoBERT 9-Emosi & Sentimen • {m['topic_title']}")
 
 
-def _extract_top_6_issue_findings(df_sub=None, m=None):
+_NMF_FEATURE_STOPWORDS_LII = ID_STOPWORDS | _EXTRA_NOISE_WORDS | {
+    'yang', 'untuk', 'pada', 'ke', 'dari', 'dengan', 'dalam', 'akan', 'ada', 'sudah', 'juga',
+    'bisa', 'atau', 'oleh', 'saat', 'lebih', 'kami', 'kita', 'mereka', 'adalah', 'jadi', 'agar',
+    'serta', 'sebagai', 'telah', 'masih', 'belum', 'harus', 'karena', 'bahwa', 'antara', 'hingga',
+    'sampai', 'dapat', 'tidak', 'bukan', 'hanya', 'sangat', 'banyak', 'semua', 'seluruh', 'tersebut',
+    'secara', 'terhadap', 'melalui', 'tentang', 'terkait', 'seperti', 'menjadi', 'dilakukan',
+    'dan', 'ini', 'itu', 'di', 'nya', 'tak', 'yg', 'gak', 'ga', 'udah', 'dah',
+    'selamat', 'memperingati', 'peringati', 'ucapan', 'baru', 'tanggal', 'jam', 'menit', 'hari', 'tahun', 'bulan',
+    'desember', 'november', 'oktober', 'januari', 'februari', 'maret', 'april', 'mei', 'juni',
+    'juli', 'agustus', 'september', 'persen', 'ribu', 'juta', 'miliar', 'triliun', 'rupiah',
+    'dua', 'tiga', 'empat', 'lima', 'satu', 'salah', 'selama', 'kini', 'siap', 'gelar', 'lakukan',
+    'dorong', 'pastikan', 'melakukan', 'the', 'and', 'for', 'kepada', 'atas', 'bawah', 'sekitar',
+    'bagian', 'mulai', 'supaya', 'bahkan', 'sering', 'kali', 'kalian', 'apakah', 'memenuhi', 'buka', 'apa',
+    'antaranews', 'kompas', 'detik', 'detikcom', 'detiknews', 'tribun', 'tribunnews', 'cnn', 'cnbc',
+    'tempo', 'liputan', 'liputan6', 'okezone', 'sindonews', 'kumparan', 'republika', 'merdeka',
+    'jpnn', 'bisnis', 'kontan', 'suara', 'idn', 'times', 'disway', 'radar', 'terkini', 'harian',
+    'news', 'com', 'official', 'shorts', 'reels', 'tiktok', 'youtube', 'instagram', 'twitter', 'threads', 'facebook',
+    'nan', 'none', 'null', 'terbaru', 'beritasatu', 'rmol', 'gelora', 'inews', 'tvone', 'metrotv', 'metrotvnews',
+    'cnnindonesia', 'cnbcindonesia', 'jawapos', 'kompascom', 'kompasiana', 'viva', 'vivacoid', 'medcom',
+    'pikiran', 'fajar', 'tirto', 'katadata', 'antara', 'video', 'foto', 'baca', 'simak', 'artikel',
+    'selengkapnya', 'halaman', 'berita'
+}
+
+_NMF_ACRONYMS_LII = {
+    'nu', 'pbnu', 'pwnu', 'pcnu', 'pp', 'muh', 'aum', 'imm', 'ipm', 'pmii', 'gp', 'pku',
+    'rsb', 'btb', 'mdmc', 'lpbi', 'mui', 'zis', 'upz', 'laz', 'lazismu', 'lazisnu',
+    'umkm', 'sdm', 'ikn', 'ri', 'nkri', 'wtp', 'mbg', 'kpk', 'uu', 'rs', 'tk', 'paud', 'diy', 'ntb', 'ntt'
+}
+
+
+def _fmt_nmf_term(phrase):
+    """Memformat istilah topik hasil NMF LII dengan singkatan huruf besar yang rapi."""
+    words = phrase.replace('_', ' ').split()
+    return ' '.join(w.upper() if w in _NMF_ACRONYMS_LII else w.capitalize() for w in words)
+
+
+def _tokenize_for_nmf(text):
+    """Tokenisasi in-memory khusus ekstraksi fitur topik LII (tidak mengubah data asli df sedikit pun)."""
+    s = re.sub(r'https?://\S+|@\w+', ' ', str(text).lower())
+    toks = [w for w in re.findall(r'[a-z]+', s) if 3 <= len(w) <= 20 and w not in _NMF_FEATURE_STOPWORDS_LII]
+    return ' '.join(toks)
+
+
+def _pick_nmf_cluster_title(top_terms):
+    """Membentuk judul topik penuh & label singkat murni dari kata kunci berbobot tertinggi hasil NMF."""
+    chosen = []
+    used_words = set()
+    bigrams = [t for t in top_terms if ' ' in t or '_' in t]
+    unigrams = [t for t in top_terms if ' ' not in t and '_' not in t]
+    for bg in bigrams:
+        bg_clean = bg.replace('_', ' ')
+        ws = set(bg_clean.split())
+        if not (ws & used_words):
+            chosen.append(_fmt_nmf_term(bg_clean))
+            used_words |= ws
+        if len(chosen) >= 2:
+            break
+    for ug in unigrams:
+        if ug not in used_words:
+            chosen.append(_fmt_nmf_term(ug))
+            used_words.add(ug)
+        if len(chosen) >= 3 or (len(chosen) >= 2 and any(' ' in c for c in chosen)):
+            break
+    full_title = ' • '.join(chosen) if chosen else 'Dinamika Opini Keumatan'
+    short_title = chosen[0] if chosen else 'Isu Keumatan'
+    if len(chosen) >= 2 and len(short_title) < 12:
+        cand_short = f"{chosen[0]} & {chosen[1]}"
+        if len(cand_short) <= 26:
+            short_title = cand_short
+    return full_title, short_title
+
+
+def _infer_action_guidance_lii(top_terms_clean, short_title, neg_p):
+    """Menentukan unit & arahan tindak lanjut dinamis LII berdasarkan frasa topik yang ditemukan."""
+    joined = " ".join(top_terms_clean).lower()
+    if any(k in joined for k in ('zakat', 'infak', 'sedekah', 'mustahik', 'muzakki', 'lazismu', 'lazisnu', 'zmart', 'upz')):
+        unit = "BAZNAS, LAZISMU & LAZISNU"
+        desc = f"{unit}: Perkuat transparansi dampak penyaluran dana umat terkait '{short_title}'."
+    elif any(k in joined for k in ('pesantren', 'ponpes', 'santri', 'sekolah', 'madrasah', 'kampus', 'universitas', 'beasiswa', 'pendidikan')):
+        unit = "LP Ma'arif, Dikdasmen & Beasiswa"
+        desc = f"{unit}: Publikasikan capaian prestasi, jangkauan beasiswa, dan pembinaan '{short_title}'."
+    elif any(k in joined for k in ('bencana', 'banjir', 'longsor', 'gempa', 'palestina', 'gaza', 'relawan', 'mdmc', 'lpbi', 'btb', 'bantuan', 'kemanusiaan')):
+        unit = "MDMC, LPBI NU & BTB BAZNAS"
+        desc = f"{unit}: Dokumentasikan sinergi distribusi bantuan & relawan lapangan pada '{short_title}'."
+    elif any(k in joined for k in ('tambang', 'konsesi', 'korupsi', 'audit', 'polemik', 'konflik', 'hukum', 'transparansi', 'muktamar', 'ketum', 'rais')):
+        unit = "Humas PBNU, PP Muh & BAZNAS RI"
+        desc = f"{unit}: Sampaikan klarifikasi faktual satu pintu & akuntabilitas publik terkait '{short_title}'."
+    elif any(k in joined for k in ('pku', 'rumah sakit', 'klinik', 'kesehatan', 'umkm', 'wakaf', 'ekonomi')):
+        unit = "MPKU, LKNU & Ekonomi Umat"
+        desc = f"{unit}: Amplifikasi layanan kesehatan inklusif dan pemberdayaan ekonomi umat '{short_title}'."
+    else:
+        unit = "Tim Komunikasi Lintas Lembaga"
+        desc = f"{unit}: Pantau narasi '{short_title}' (kritik {neg_p}%) dan siapkan respons faktual terukur."
+    return f"Tindak Lanjut: {short_title}", desc
+
+
+def _build_issue_record(defn, sub, total_len):
+    """Membangun struktur metrik + narasi lengkap untuk 1 klaster isu LII dari sub-dataframe riil."""
+    vol = len(sub)
+    pos_c = int((sub['sentiment_name'] == 'Positif').sum()) if 'sentiment_name' in sub.columns else 0
+    neu_c = int((sub['sentiment_name'] == 'Netral').sum()) if 'sentiment_name' in sub.columns else 0
+    neg_c = int((sub['sentiment_name'] == 'Negatif').sum()) if 'sentiment_name' in sub.columns else 0
+    pos_p = round(pos_c / vol * 100, 1) if vol > 0 else 0.0
+    neu_p = round(neu_c / vol * 100, 1) if vol > 0 else 0.0
+    neg_p = round(neg_c / vol * 100, 1) if vol > 0 else 0.0
+
+    if pos_c >= neu_c and pos_c >= neg_c:
+        prim_sent, prim_color = "Positif", "#10B981"
+    elif neg_c >= pos_c and neg_c >= neu_c:
+        prim_sent, prim_color = "Negatif", "#EF4444"
+    else:
+        prim_sent, prim_color = "Netral", "#F59E0B"
+
+    plat_counts = sub['platform'].value_counts() if 'platform' in sub.columns else pd.Series(dtype=int)
+    if len(plat_counts) > 0:
+        top_plat = plat_counts.index[0]
+        plat_vol = int(plat_counts.iloc[0])
+    else:
+        top_plat = 'Sosial Media'
+        plat_vol = vol
+
+    ents, locs, themes = _extract_specific_topic_details(sub, topic_key=None)
+    spec_bits = []
+    if ents:
+        spec_bits.append(", ".join(ents[:3]))
+    if locs:
+        uniq_locs = [l for l in locs[:2] if not any(l.lower() in e.lower() for e in ents[:3])]
+        if uniq_locs:
+            spec_bits.append("Wilayah: " + ", ".join(uniq_locs))
+    if themes:
+        uniq_th = [t for t in themes[:2] if not any(t.lower() in s.lower() for s in spec_bits)]
+        if uniq_th:
+            spec_bits.append(uniq_th[0])
+
+    if spec_bits:
+        spec_html = f"<div style='font-size:10.5px; color:#1D4ED8; font-weight:600; margin-bottom:3px;'>Sorotan spesifik: {' &bull; '.join(spec_bits[:2])}</div>"
+    else:
+        kws_sub = [w.capitalize() for w, _ in _get_frequent_words(sub, max_words=3)]
+        spec_html = f"<div style='font-size:10.5px; color:#1D4ED8; font-weight:600; margin-bottom:3px;'>Fokus kata kunci: {', '.join(kws_sub)}</div>" if kws_sub else ""
+
+    statement = f"{spec_html}{vol:,} sebutan, {neg_c:,} negatif ({neg_p}% kritik) &bull; {pos_c:,} positif ({pos_p}%). Terbanyak di {top_plat} ({plat_vol:,} sebutan)."
+
+    daily_series = []
+    if 'date' in sub.columns and not sub['date'].dropna().empty:
+        date_key = sub['date_only'] if 'date_only' in sub.columns else sub['date'].dt.date
+        if 'sentiment_name' in sub.columns:
+            ct = pd.crosstab(date_key, sub['sentiment_name'])
+            for d_val, row in ct.iterrows():
+                d_pos = int(row.get('Positif', 0))
+                d_neu = int(row.get('Netral', 0))
+                d_neg = int(row.get('Negatif', 0))
+                daily_series.append((d_val, int(row.sum()), d_pos, d_neu, d_neg))
+            del ct
+        else:
+            for d_val, c_val in date_key.value_counts().items():
+                daily_series.append((d_val, int(c_val), 0, 0, 0))
+        daily_series.sort(key=lambda x: x[0])
+        peak_entry = max(daily_series, key=lambda x: x[1]) if daily_series else (None, 0, 0, 0, 0)
+        peak_str = _fmt_id_date(peak_entry[0], with_year=False) if peak_entry[0] else '-'
+        peak_vol = peak_entry[1]
+    else:
+        peak_str = '-'
+        peak_vol = 0
+
+    top_kws_issue = _get_frequent_words(sub, max_words=5)
+    kw_list = defn.get('cluster_terms') or [w for w, _ in top_kws_issue]
+    kw_str = ", ".join(kw_list[:4]) if kw_list else defn['short']
+    ev_str = ", ".join(f"{w} ({n:,})" for w, n in top_kws_issue[:3]) if top_kws_issue else ", ".join(kw_list[:3])
+    dyn_sub_headline = f"Dominan di {top_plat} ({plat_vol:,} sebutan) • Kata kunci klaster: {kw_str}".replace(',', '.')
+
+    dyn_layers = []
+    cand_df = sub.sort_values(by='total_engagement', ascending=False).head(60) if 'total_engagement' in sub.columns else sub.head(60)
+    seen_snips = set()
+    for _, r in cand_df.iterrows():
+        raw_t = re.sub(r'\s+', ' ', str(r.get('raw_content', r.get('cleaned_content', ''))).strip())
+        if len(raw_t) < 15:
+            continue
+        key_s = raw_t[:32].lower()
+        if key_s in seen_snips:
+            continue
+        seen_snips.add(key_s)
+        s_nm = str(r.get('sentiment_name', 'Netral'))
+        s_col = '#10B981' if s_nm == 'Positif' else ('#EF4444' if s_nm == 'Negatif' else '#64748B')
+        r_plat = str(r.get('platform', 'Web'))
+        r_auth = str(r.get('author', 'Anonim')).strip()[:20]
+        r_dt = str(r.get('date_str', ''))
+        r_title = f"{r_plat} • {r_auth}" + (f" ({r_dt})" if r_dt else "")
+        r_snip = raw_t[:115] + ("..." if len(raw_t) > 115 else "")
+        dyn_layers.append((r_title, s_nm, s_col, r_snip))
+        if len(dyn_layers) >= 5:
+            break
+
+    dyn_counter = (
+        f"Fokus respon pada {top_plat} ({plat_vol:,} sebutan, kritik {neg_p}%, positif {pos_p}%). "
+        f"Prioritaskan klarifikasi faktual & dokumentasi lapangan terkait kata kunci klaster: {kw_str}."
+    ).replace(',', '.')
+
+    action_title, action_desc = _infer_action_guidance_lii(kw_list, defn['short'], neg_p)
+
+    if neg_p >= 20:
+        status_html = '<span style="color:#EF4444; font-weight:700;">negatif</span>'
+    elif pos_p >= 30:
+        status_html = '<span style="color:#10B981; font-weight:700;">positif</span>'
+    else:
+        status_html = '<span style="color:#F59E0B; font-weight:700;">campur</span>'
+
+    return {
+        'key': defn['key'],
+        'id': defn['id'],
+        'title': defn['title'],
+        'name': defn['name'],
+        'short': defn['short'],
+        'short_name': defn['short_name'],
+        'pattern': defn['pattern'],
+        'color': defn.get('color', prim_color),
+        'is_emergent': True,
+        'vol': vol,
+        'cnt': vol,
+        'vol_pct': round(vol / max(1, total_len) * 100, 1),
+        'pos': pos_c, 'pos_c': pos_c, 'pos_cnt': pos_c, 'pos_p': pos_p, 'pos_pct': pos_p,
+        'neu': neu_c, 'neu_cnt': neu_c, 'neu_pct': neu_p,
+        'neg': neg_c, 'neg_c': neg_c, 'neg_cnt': neg_c, 'neg_p': neg_p, 'neg_pct': neg_p,
+        'top_plat': top_plat,
+        'top_platform': top_plat,
+        'plat_vol': plat_vol,
+        'top_platform_count': plat_vol,
+        'statement': statement,
+        'action_title': action_title,
+        'action_desc': action_desc,
+        'sub_headline': dyn_sub_headline,
+        'counter_narrative': dyn_counter,
+        'layers': dyn_layers,
+        'primary_sentiment': prim_sent,
+        'primary_color': prim_color,
+        'peak_str': peak_str,
+        'peak_vol': peak_vol,
+        'daily_series': daily_series,
+        'status_html': status_html,
+        'ev_str': ev_str,
+    }
+
+
+def _discover_dynamic_issues(df_sub=None, max_topics=6):
     """
-    Mengekstrak 6 bahasan topik isu teratas dari korpus data (murni dinamis berbasis data aktual),
-    sehingga poin 1 sampai 6 dinamis mengikuti isu yang paling ramai dibahas warganet.
+    100% Unsupervised Dynamic Topic Discovery (TF-IDF + NMF) untuk LII:
+    - Tanpa daftar kategori/regex statis; tanpa menghapus/mengubah data OG.
+    - Untuk korpus sangat besar (>15.000 baris), fit NMF pada sampel acak lalu transform seluruh baris agar cepat.
     """
     if df_sub is None or len(df_sub) == 0:
         return []
-    return _extract_top_6_issue_findings_cached(df_sub, _df_sig(df_sub))
+    n_target = max(6, int(max_topics or 6))
+    records = _discover_dynamic_issues_cached(df_sub, _df_sig(df_sub, n_target), n_target)
+    return records[:max_topics] if max_topics else records
 
 
 @st.cache_data(show_spinner=False, max_entries=16)
-def _extract_top_6_issue_findings_cached(_df_sub, _cache_key):
+def _discover_dynamic_issues_cached(_df_sub, cache_key, n_target=6):
     df_sub = _df_sub
-    topic_candidates = [
-        {
-            'key': 'filantropi_zakat',
-            'title': 'Penyaluran Zakat, Infak & Pemberdayaan Mustahik',
-            'short': 'Filantropi Zakat',
-            'pattern': r'\b(?:baznas|baznaz|lazismu|lazisnu|zakat|infak|sedekah|mustahik|muzakki|penyaluran|santunan)\b',
-            'action_title': 'Transparansi Dampak Zakat',
-            'action_desc': 'BAZNAS, LAZISMU & LAZISNU: Rilis infografis penyaluran dana umat dan dampak nyata bagi mustahik.'
-        },
-        {
-            'key': 'pendidikan_pesantren_sekolah',
-            'title': 'Ekosistem Pesantren NU, Sekolah/Kampus Muh & Beasiswa',
-            'short': 'Pendidikan & Beasiswa',
-            'pattern': r'\b(?:pesantren|ponpes|santri|sekolah\s+muhammadiyah|universitas\s+muhammadiyah|madrasah|beasiswa|pendidikan)\b',
-            'action_title': 'Penguatan Mutu Pendidikan',
-            'action_desc': 'LP Ma\'arif/RMI, Dikdasmen Muh & BAZNAS: Perluas publikasi prestasi santri-siswa dan jangkauan beasiswa.'
-        },
-        {
-            'key': 'kelembagaan_kepemimpinan',
-            'title': 'Dinamika Kelembagaan PBNU, PP Muhammadiyah & BAZNAS RI',
-            'short': 'Kelembagaan Utama',
-            'pattern': r'\b(?:pbnu|pp\s+muhammadiyah|baznas\s+ri|muktamar|tanwir|harlah|milad|ketum|rais\s+aam|konsolidasi)\b',
-            'action_title': 'Komunikasi Satu Pintu',
-            'action_desc': 'Humas PBNU, PP Muhammadiyah & BAZNAS RI: Jaga konsistensi narasi sejuk dan akuntabilitas kelembagaan.'
-        },
-        {
-            'key': 'ortom_banom_kader',
-            'title': 'Kiprah Banom NU & Ortom Muhammadiyah di Akar Rumput',
-            'short': 'Banom & Ortom',
-            'pattern': r'\b(?:gp\s+ansor|ansor|banser|muslimat|fatayat|aisyiyah|pemuda\s+muhammadiyah|imm|nahdliyin)\b',
-            'action_title': 'Amplifikasi Khidmat Kader',
-            'action_desc': 'Ansor/Banser, Muslimat, Aisyiyah & Pemuda Muh: Dokumentasikan pengabdian sosial kader di daerah.'
-        },
-        {
-            'key': 'kemanusiaan_bencana',
-            'title': 'Aksi Kemanusiaan & Tanggap Darurat Bencana',
-            'short': 'Tanggap Kemanusiaan',
-            'pattern': r'\b(?:bencana|banjir|longsor|gempa|kemanusiaan|palestina|mdmc|lpbi|btb|relawan|posko)\b',
-            'action_title': 'Sinergi Relawan Kemanusiaan',
-            'action_desc': 'BTB BAZNAS, MDMC & LPBI NU: Perkuat koordinasi bantuan logistik-medis terpadu di titik bencana.'
-        },
-        {
-            'key': 'kesehatan_amal_usaha',
-            'title': 'Layanan Kesehatan PKU, RSB & Pemberdayaan UMKM Umat',
-            'short': 'Kesehatan & UMKM',
-            'pattern': r'\b(?:amal\s+usaha|pku|rumah\s+sehat|klinik|kesehatan|umkm|ekonomi\s+umat|wakaf|zmart)\b',
-            'action_title': 'Ekspansi Layanan Umat',
-            'action_desc': 'MPKU, LKNU & Pendayagunaan BAZNAS: Publikasikan akses layanan kesehatan inklusif dan bina UMKM.'
-        },
-        {
-            'key': 'isu_tata_kelola_politik',
-            'title': 'Sorotan Tata Kelola, Konsesi Ekonomi & Politik Kebangsaan',
-            'short': 'Tata Kelola & Publik',
-            'pattern': r'\b(?:tambang|konsesi|politik|audit|transparansi|kritik|polemik|konflik|hisab|rukyat|moderasi)\b',
-            'action_title': 'Klarifikasi Faktual & Audit',
-            'action_desc': 'Tim Komunikasi Lintas Lembaga: Jawab isu sensitif secara transparan berbasis data audit dan maslahat umat.'
-        }
-    ]
+    text_col = 'cleaned_content' if 'cleaned_content' in df_sub.columns else ('raw_content' if 'raw_content' in df_sub.columns else None)
+    if text_col is None or len(df_sub) == 0:
+        return []
 
-    findings = []
-    if df_sub is not None and len(df_sub) > 0 and 'cleaned_content' in df_sub.columns:
-        for c in topic_candidates:
-            sub = df_sub[df_sub['cleaned_content'].str.contains(c['pattern'], flags=re.I, na=False)]
-            vol = len(sub)
-            if vol > 0:
-                pos_c = int((sub['sentiment_name'] == 'Positif').sum()) if 'sentiment_name' in sub.columns else 0
-                neg_c = int((sub['sentiment_name'] == 'Negatif').sum()) if 'sentiment_name' in sub.columns else 0
-                neg_p = round(neg_c / vol * 100, 1)
-                pos_p = round(pos_c / vol * 100, 1)
-                plat_counts = sub['platform'].value_counts() if 'platform' in sub.columns else pd.Series(dtype=int)
-                if len(plat_counts) > 0:
-                    top_plat = plat_counts.index[0]
-                    plat_vol = int(plat_counts.iloc[0])
+    total_len = len(df_sub)
+    text_series = df_sub[text_col].fillna('').astype(str)
+    records = []
+
+    if total_len >= 15:
+        try:
+            # pyrefly: ignore[missing-import]
+            import numpy as np
+            # pyrefly: ignore[missing-import]
+            from sklearn.feature_extraction.text import TfidfVectorizer
+            # pyrefly: ignore[missing-import]
+            from sklearn.decomposition import NMF
+
+            fit_series = text_series.sample(15000, random_state=42) if total_len > 15000 else text_series
+            fit_docs = [_tokenize_for_nmf(t) for t in fit_series.tolist()]
+            min_df = max(2, int(len(fit_docs) * 0.008))
+            vec = TfidfVectorizer(
+                ngram_range=(1, 2),
+                min_df=min_df,
+                max_df=0.65,
+                max_features=2000,
+                token_pattern=r'(?u)\b[a-z_]{3,}\b'
+            )
+            X_fit = vec.fit_transform(fit_docs)
+            if X_fit.shape[0] >= 10 and X_fit.shape[1] >= 4:
+                terms = np.array(vec.get_feature_names_out())
+                n_comp = min(max(n_target + 1, 6), 9, max(2, X_fit.shape[0] // 8), X_fit.shape[1])
+                nmf = NMF(n_components=n_comp, init='nndsvda', random_state=42, max_iter=200)
+                W_fit = nmf.fit_transform(X_fit)
+                H = nmf.components_
+
+                if total_len > 15000:
+                    all_docs = [_tokenize_for_nmf(t) for t in text_series.tolist()]
+                    X_all = vec.transform(all_docs)
+                    W = nmf.transform(X_all)
                 else:
-                    top_plat = 'Sosial Media'
-                    plat_vol = vol
+                    W = W_fit
 
-                # Ekstrak entitas spesifik LII (program BAZNAS, pesantren/kampus, tokoh, wilayah, sub-tema)
-                ents, locs, themes = _extract_specific_topic_details(sub, topic_key=c['key'])
-                spec_bits = []
-                if ents:
-                    spec_bits.append(", ".join(ents[:3]))
-                if locs:
-                    uniq_locs = [l for l in locs[:2] if not any(l.lower() in e.lower() for e in ents[:3])]
-                    if uniq_locs:
-                        spec_bits.append("Wilayah: " + ", ".join(uniq_locs))
-                if themes:
-                    uniq_th = [t for t in themes[:2] if not any(t.lower() in s.lower() for s in spec_bits)]
-                    if uniq_th:
-                        spec_bits.append(uniq_th[0])
+                dom = W.argmax(axis=1)
+                max_w = W.max(axis=1)
 
-                if spec_bits:
-                    spec_html = f"<div style='font-size:10.5px; color:#1D4ED8; font-weight:600; margin-bottom:3px;'>Sorotan spesifik: {' &bull; '.join(spec_bits[:2])}</div>"
-                else:
-                    kws_sub = [w.capitalize() for w, _ in _get_frequent_words(sub, max_words=3)]
-                    spec_html = f"<div style='font-size:10.5px; color:#1D4ED8; font-weight:600; margin-bottom:3px;'>Fokus kata kunci: {', '.join(kws_sub)}</div>" if kws_sub else ""
+                palette = ['#2563EB', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#0EA5E9', '#059669', '#D97706']
+                seen_titles = set()
+                for ci in range(H.shape[0]):
+                    mask = (dom == ci) & (max_w > 0.015)
+                    cnt = int(mask.sum())
+                    if cnt < 2:
+                        continue
+                    top_idx = H[ci].argsort()[::-1][:10]
+                    top_terms_raw = [str(terms[j]) for j in top_idx]
+                    top_terms_clean = [t.replace('_', ' ') for t in top_terms_raw]
+                    full_title, short_title = _pick_nmf_cluster_title(top_terms_raw)
+                    if full_title in seen_titles:
+                        full_title = f"{full_title} ({_fmt_nmf_term(top_terms_clean[min(3, len(top_terms_clean)-1)])})"
+                    seen_titles.add(full_title)
 
-                statement = f"{spec_html}{vol:,} sebutan, {neg_c:,} negatif ({neg_p}% kritik) &bull; {pos_c:,} positif ({pos_p}%). Terbanyak di {top_plat} ({plat_vol:,} sebutan)."
-                findings.append({
-                    'title': c['title'],
-                    'short': c['short'],
-                    'vol': vol,
-                    'pos_c': pos_c,
-                    'neg_c': neg_c,
-                    'neg_p': neg_p,
-                    'pos_p': pos_p,
-                    'top_plat': top_plat,
-                    'plat_vol': plat_vol,
-                    'statement': statement,
-                    'action_title': c['action_title'],
-                    'action_desc': c['action_desc']
-                })
+                    pat_parts = [re.escape(w).replace(r'\ ', r'\s+') for w in top_terms_clean[:4] if len(w) >= 3]
+                    pat_re = r'\b(?:' + '|'.join(pat_parts) + r')\b' if pat_parts else r'.+'
+                    sub_cluster = df_sub.iloc[np.where(mask)[0]]
+                    defn = {
+                        'key': f"nmf_{ci}",
+                        'id': f"nmf_{ci}",
+                        'title': full_title,
+                        'name': full_title,
+                        'short': short_title,
+                        'short_name': short_title,
+                        'pattern': pat_re,
+                        'color': palette[ci % len(palette)],
+                        'cluster_terms': top_terms_clean[:6],
+                    }
+                    records.append(_build_issue_record(defn, sub_cluster, total_len))
+        except Exception:
+            records = []
 
-    # Urutkan murni berdasarkan volume sebutan terbesar (hanya isu dengan vol > 0)
-    findings.sort(key=lambda x: x['vol'], reverse=True)
+    if not records:
+        top_words = _get_frequent_words(df_sub, max_words=max(6, n_target))
+        palette = ['#2563EB', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#0EA5E9']
+        for idx_w, (w, _) in enumerate(top_words[:n_target]):
+            pat_w = rf"\b{re.escape(w)}\b"
+            sub_w = df_sub[text_series.str.contains(pat_w, flags=re.I, na=False)]
+            if len(sub_w) == 0:
+                continue
+            lbl_w = _fmt_nmf_term(w)
+            defn_w = {
+                'key': f"nmf_kw_{idx_w}",
+                'id': f"nmf_kw_{idx_w}",
+                'title': f"Topik: {lbl_w}",
+                'name': f"Topik: {lbl_w}",
+                'short': lbl_w,
+                'short_name': lbl_w,
+                'pattern': pat_w,
+                'color': palette[idx_w % len(palette)],
+                'cluster_terms': [w],
+            }
+            records.append(_build_issue_record(defn_w, sub_w, total_len))
 
-    top6 = findings[:6]
+    records.sort(key=lambda x: x['vol'], reverse=True)
+    return records
+
+
+def _extract_top_6_issue_findings(df_sub=None, m=None):
+    """Mengekstrak 6 bahasan topik isu teratas LII murni dari data aktif (TF-IDF + NMF)."""
+    if df_sub is None or len(df_sub) == 0:
+        return []
+    top6 = _discover_dynamic_issues(df_sub, max_topics=6)
+    out = []
     for i, f in enumerate(top6, 1):
-        f['title'] = f"{i}. {f['title']}"
-
-    return top6
+        item = dict(f)
+        item['title'] = f"{i}. {f['title']}"
+        out.append(item)
+    return out
 
 
 # ==============================================================================
@@ -1391,7 +1672,7 @@ def render_slide_4_overall_media_social(df, selected_topic='Semua', topic_label=
 # SLIDE 5: PLATFORM REVIEW - TUJUH SALURAN
 # ==============================================================================
 @st.cache_data(show_spinner=False, max_entries=16)
-def _extract_slide5_notes_cached(_df, _cache_key, plat_summary_rows):
+def _extract_slide5_notes_cached(_df, cache_key, plat_summary_rows):
     notes = {}
     for p_name, pos_pct, neg_pct in plat_summary_rows:
         sub_p = _df[_df['platform'] == p_name] if ('platform' in _df.columns and _df is not None) else _df
@@ -1666,7 +1947,7 @@ def _extract_dynamic_freqs(df_slice, top_n=37, is_negative=False):
 
 
 @st.cache_data(show_spinner=False, max_entries=16)
-def _extract_slide6_stats_cached(_df, _cache_key):
+def _extract_slide6_stats_cached(_df, cache_key):
     df_sosmed = _df[_df['platform'] != 'News'] if 'platform' in _df.columns and (_df['platform'] != 'News').any() else _df
     col = 'cleaned_content' if 'cleaned_content' in df_sosmed.columns else 'raw_content'
 
@@ -1817,38 +2098,26 @@ def render_slide_7_issues_minister(df, selected_topic='Semua', topic_label=None,
         top_neg_plat = "Medsos"
         top_neg_count = 0
 
-    # 2 & 3. Pemetaan Dinamis Tema Pengangkat & Penekan (cached per filter)
+    # 2 & 3. Pemetaan Dinamis Tema Pengangkat & Penekan (100% NMF Unsupervised, cached per filter)
     @st.cache_data(show_spinner=False, max_entries=16)
-    def _calc_slide7_themes_cached(_df_pos, _df_neg, _cache_key):
-        POS_THEMES = [
-            ("Penyaluran zakat, beasiswa & kemanusiaan (BAZNAS, LAZISMU, LAZISNU)", r'\b(?:baznas|baznaz|lazismu|lazisnu|bantuan|kemanusiaan|zakat|sedekah|santunan|beasiswa|bencana)\b'),
-            ("Pendidikan pesantren NU, sekolah/kampus Muhammadiyah & SDM umat", r'\b(?:pesantren|ponpes|santri|sekolah\s+muhammadiyah|universitas|madrasah|pendidikan|maarif)\b'),
-            ("Layanan kesehatan PKU, Rumah Sehat BAZNAS & pemberdayaan UMKM", r'\b(?:amal\s+usaha|pku|rumah\s+sehat|kesehatan|klinik|umkm|ekonomi|pemberdayaan)\b'),
-            ("Moderasi beragama, dakwah sejuk & kerukunan kebangsaan", r'\b(?:moderasi|toleransi|kebangsaan|nkri|damai|kerukunan|dakwah|pengajian|harmoni)\b'),
-            ("Kiprah sosial Aisyiyah, Muslimat NU, Ansor/Banser & Pemuda Muh", r'\b(?:aisyiyah|muslimat|fatayat|ansor|banser|pemuda\s+muhammadiyah|imm|relawan|baksos)\b'),
-        ]
-        NEG_THEMES = [
-            ("Dinamika elite organisasi, gesekan internal & tarik-menarik politik", r'\b(?:konflik|politik|internal|elite|kritik|polemik|muktamar|pecah|pbnu|pengurus)\b'),
-            ("Pro-kontra konsesi ekonomi/tambang & tuntutan akuntabilitas dana umat", r'\b(?:tambang|konsesi|izin|bisnis|korupsi|anggaran|audit|transparansi|pro\s+kontra)\b'),
-            ("Kontroversi lapangan oknum kader & perdebatan khilafiyah di medsos", r'\b(?:ricuh|bentrok|oknum|kontroversi|kecewa|bubarkan|debat|nyinyir)\b'),
-        ]
+    def _calc_slide7_themes_cached(_df_pos, _df_neg, cache_key):
         pos_data = []
-        for t_title, t_pat in POS_THEMES:
-            m_t = _df_pos['raw_content'].str.contains(t_pat, case=False, na=False) if 'raw_content' in _df_pos.columns else pd.Series(False, index=_df_pos.index)
-            t_cnt = int(m_t.sum())
-            if t_cnt > 0:
-                top_plats = _df_pos[m_t]['platform'].value_counts().head(2).index.tolist() if 'platform' in _df_pos.columns else []
-                pos_data.append({'title': t_title, 'count': t_cnt, 'plat': ", ".join(str(x) for x in top_plats) if top_plats else "-"})
-        pos_data.sort(key=lambda x: x['count'], reverse=True)
+        for iss in _discover_dynamic_issues(_df_pos, max_topics=5):
+            if iss.get('vol', 0) > 0:
+                pos_data.append({
+                    'title': iss['title'],
+                    'count': iss['vol'],
+                    'plat': iss.get('top_plat', '-'),
+                })
 
         neg_data = []
-        for t_title, t_pat in NEG_THEMES:
-            m_t = _df_neg['raw_content'].str.contains(t_pat, case=False, na=False) if 'raw_content' in _df_neg.columns else pd.Series(False, index=_df_neg.index)
-            t_cnt = int(m_t.sum())
-            if t_cnt > 0:
-                top_plats = _df_neg[m_t]['platform'].value_counts().head(2).index.tolist() if 'platform' in _df_neg.columns else []
-                neg_data.append({'title': t_title, 'count': t_cnt, 'plat': ", ".join(str(x) for x in top_plats) if top_plats else "-"})
-        neg_data.sort(key=lambda x: x['count'], reverse=True)
+        for iss in _discover_dynamic_issues(_df_neg, max_topics=5):
+            if iss.get('vol', 0) > 0:
+                neg_data.append({
+                    'title': iss['title'],
+                    'count': iss['vol'],
+                    'plat': iss.get('top_plat', '-'),
+                })
         return pos_data, neg_data
 
     df_m_pos = df_m[df_m['sentiment_name'] == 'Positif'] if 'sentiment_name' in df_m.columns else df_m.head(0)
@@ -1949,224 +2218,13 @@ Isu Penekan Aktif (Negatif)
 # ==============================================================================
 # DEFINISI & EKSTRAKSI DINAMIS 3 TEMUAN UTAMA (SOROTAN KHUSUS) — LII
 # ==============================================================================
-ISSUE_DEFINITIONS = [
-    {
-        'id': 'filantropi_zakat_baznas',
-        'name': 'Filantropi Zakat & Kemanusiaan (BAZNAS, LAZISMU, LAZISNU)',
-        'short_name': 'Filantropi & Zakat',
-        'pattern': r'\b(?:baznas|baznaz|lazismu|lazisnu|nu\s+care|zakat|infak|sedekah|mustahik|muzakki|bantuan|kemanusiaan|santunan|bencana|palestina)\b',
-        'sub_headline': 'Penyaluran zakat-infak-sedekah BAZNAS, LAZISMU, dan LAZISNU untuk pengentasan kemiskinan dan respon kemanusiaan',
-        'color': '#F59E0B',
-        'counter_narrative': 'BAZNAS bersama LAZISMU dan LAZISNU memperkuat tata kelola zakat nasional berbasis prinsip Aman Syar\'i, Aman Regulasi, dan Aman NKRI yang transparan dan tepat sasaran.',
-        'layers': [
-            ("L1 Penyaluran Bantuan Kemanusiaan & Bencana", "Positif", "#10B981", "Apresiasi cepatnya distribusi bantuan logistik dan medis BAZNAS, MDMC/LAZISMU, dan LPBI/LAZISNU."),
-            ("L2 Program Beasiswa & Zakat Produktif", "Positif", "#10B981", "Dukungan luas terhadap Beasiswa BAZNAS serta pemberdayaan ekonomi UMKM mustahik."),
-            ("L3 Laporan Penghimpunan & Audit WTP", "Netral", "#94A3B8", "Publikasi berkala kinerja penghimpunan ZIS dan akuntabilitas laporan keuangan lembaga."),
-            ("L4 Harapan Pemerataan ke Daerah 3T", "Netral", "#94A3B8", "Aspirasi masyarakat agar distribusi bantuan menjangkau kantong kemiskinan pelosok."),
-            ("L5 Sorotan Transparansi & Seleksi Mustahik", "Negatif", "#EF4444", "Kritik warganet yang menuntut keterbukaan rincian penyaluran dana umat di daerah.")
-        ]
-    },
-    {
-        'id': 'pendidikan_pesantren_aum',
-        'name': 'Pendidikan, Pesantren NU, Sekolah/Kampus Muh & Beasiswa',
-        'short_name': 'Pendidikan & Pesantren',
-        'pattern': r'\b(?:pesantren|ponpes|santri|kiai|sekolah\s+muhammadiyah|universitas\s+muhammadiyah|kampus|madrasah|maarif|ma\'arif|beasiswa\s+baznas|pendidikan)\b',
-        'sub_headline': 'Peran strategis pesantren NU, jaringan sekolah & perguruan tinggi Muhammadiyah, serta beasiswa pendidikan BAZNAS',
-        'color': '#8B5CF6',
-        'counter_narrative': 'Jaringan pesantren NU, sekolah/kampus Muhammadiyah, dan beasiswa BAZNAS menjadi tulang punggung pencerdasan kehidupan bangsa yang inklusif.',
-        'layers': [
-            ("L1 Prestasi Santri, Siswa & Kampus Unggul", "Positif", "#10B981", "Kebanggaan publik atas mutu sekolah/universitas Muhammadiyah dan kemandirian pesantren NU."),
-            ("L2 Akses Beasiswa Cendekia & Santri", "Positif", "#10B981", "Apresiasi penerima manfaat atas dukungan biaya pendidikan bagi pelajar prasejahtera."),
-            ("L3 Transformasi Digital & Kurikulum", "Netral", "#94A3B8", "Diskusi modernisasi manajemen pendidikan Islam dan kolaborasi riset akademik."),
-            ("L4 Pembinaan Lingkungan Ramah Anak", "Netral", "#94A3B8", "Dorongan penguatan pengawasan keamanan dan kesejahteraan peserta didik di asrama/sekolah."),
-            ("L5 Sorotan Kasus & Biaya Pendidikan", "Negatif", "#EF4444", "Keluhan atau kritik bila muncul insiden di satuan pendidikan maupun keterbatasan kuota bantuan.")
-        ]
-    },
-    {
-        'id': 'kelembagaan_pbnu_ppmuh',
-        'name': 'Kelembagaan & Kepemimpinan (PBNU, PP Muhammadiyah & BAZNAS RI)',
-        'short_name': 'Kelembagaan Utama',
-        'pattern': r'\b(?:pbnu|pp\s+muhammadiyah|baznas\s+ri|rais\s+aam|ketum|haedar\s+nashir|gus\s+yahya|noor\s+achmad|muktamar|tanwir|harlah|milad|pwnu|pwm)\b',
-        'sub_headline': 'Dinamika kepemimpinan nasional PBNU, PP Muhammadiyah, dan BAZNAS RI dalam merespons isu keumatan dan kebangsaan',
-        'color': '#2563EB',
-        'counter_narrative': 'Sinergi kepemimpinan PBNU, PP Muhammadiyah, dan BAZNAS RI menjaga stabilitas sosial, ukhuwah Islamiyah, dan arah kebijakan publik berkeadilan.',
-        'layers': [
-            ("L1 Konsolidasi Harlah, Milad & Tanwir/Muktamar", "Positif", "#10B981", "Sambutan hangat warga atas agenda besar organisasi dan pesan kebangsaan para tokoh."),
-            ("L2 Sikap Resmi atas Kebijakan Nasional", "Netral", "#94A3B8", "Pemberitaan media arus utama mengenai pandangan PBNU, PP Muhammadiyah, dan BAZNAS RI."),
-            ("L3 Dinamika Internal & Kritik Elitisme", "Negatif", "#EF4444", "Kritik tajam warganet ketika elite organisasi dinilai terlalu dekat dengan politik praktis."),
-            ("L4 Kolaborasi Lintas Lembaga Islam", "Positif", "#10B981", "Apresiasi publik saat NU, Muhammadiyah, dan BAZNAS tampil kompak dalam agenda kemanusiaan."),
-            ("L5 Ekspektasi Independensi Organisasi", "Netral", "#94A3B8", "Harapan publik agar lembaga tetap independen sebagai penjaga moral bangsa.")
-        ]
-    },
-    {
-        'id': 'ortom_banom_kader',
-        'name': 'Banom NU & Ortom Muhammadiyah (Ansor/Banser, Muslimat, Aisyiyah, IMM)',
-        'short_name': 'Banom & Ortom',
-        'pattern': r'\b(?:gp\s+ansor|ansor|banser|muslimat|fatayat|aisyiyah|pemuda\s+muhammadiyah|imm|ipm|kokam|nahdliyin|warga\s+muhammadiyah)\b',
-        'sub_headline': 'Gerakan sosial perempuan (Muslimat NU & Aisyiyah), pengabdian pemuda (Ansor/Banser, Pemuda Muh & IMM), dan basis jamaah',
-        'color': '#10B981',
-        'counter_narrative': 'Kader Banom NU dan Ortom Muhammadiyah hadir langsung melayani masyarakat melalui aksi sosial, pemberdayaan keluarga, dan penjagaan kerukunan.',
-        'layers': [
-            ("L1 Pemberdayaan Perempuan Muslimat & Aisyiyah", "Positif", "#10B981", "Pujian tinggi atas kiprah PAUD/TK ABA Aisyiyah dan jaringan sosial-kesehatan Muslimat NU."),
-            ("L2 Relawan Pemuda Banser, Kokam & IMM", "Positif", "#10B981", "Apresiasi kesiapsiagaan kader muda dalam pengamanan kegiatan sosial dan tanggap bencana."),
-            ("L3 Agenda Kaderisasi & Musyawarah Daerah", "Netral", "#94A3B8", "Liputan rutin pelantikan, apel kebangsaan, dan diskusi intelektual kader mahasiswa."),
-            ("L4 Kritik atas Gesekan Oknum di Lapangan", "Negatif", "#EF4444", "Sorotan negatif di X/TikTok bila terjadi insiden gesekan oknum anggota di lapangan."),
-            ("L5 Pendekatan Dialogis & Klarifikasi", "Netral", "#94A3B8", "Langkah cepat pimpinan Banom/Ortom menjernihkan kesalahpahaman di ruang digital.")
-        ]
-    },
-    {
-        'id': 'kesehatan_amal_usaha',
-        'name': 'Amal Usaha Kesehatan & Ekonomi Umat (PKU, RSB & UMKM)',
-        'short_name': 'Amal Usaha & Ekonomi',
-        'pattern': r'\b(?:amal\s+usaha|pku\s+muhammadiyah|rs\s+pku|rumah\s+sehat\s+baznas|klinik|kesehatan|umkm|zmart|ekonomi\s+umat|tambang|konsesi|wakaf)\b',
-        'sub_headline': 'Kiprah layanan kesehatan RS PKU Muhammadiyah, Rumah Sehat BAZNAS, klinik NU, serta perdebatan tata kelola ekonomi/konsesi',
-        'color': '#EF4444',
-        'counter_narrative': 'Pengembangan amal usaha kesehatan dan pemberdayaan ekonomi umat dijalankan secara profesional, berkelanjutan, dan berorientasi kemaslahatan.',
-        'layers': [
-            ("L1 Layanan Kesehatan Inklusif PKU & RSB", "Positif", "#10B981", "Apresiasi masyarakat lintas agama atas pelayanan medis RS PKU Muhammadiyah dan Rumah Sehat BAZNAS."),
-            ("L2 Pendampingan UMKM & Wakaf Produktif", "Positif", "#10B981", "Dukungan terhadap program kemandirian ekonomi warga dan pengentasan kemiskinan ekstrem."),
-            ("L3 Pro-Kontra Izin Konsesi Tambang Ormas", "Negatif", "#EF4444", "Perdebatan hangat warganet terkait risiko lingkungan dan etika pengelolaan konsesi tambang."),
-            ("L4 Kajian Tata Kelola Bisnis Keumatan", "Netral", "#94A3B8", "Diskusi akademisi mengenai tata kelola profesional badan usaha milik organisasi."),
-            ("L5 Tuntutan Audit & Akuntabilitas Publik", "Negatif", "#EF4444", "Desakan keterbukaan manfaat ekonomi agar benar-benar kembali ke kesejahteraan umat.")
-        ]
-    }
-]
+ISSUE_DEFINITIONS = []  # Digantikan penuh oleh _discover_dynamic_issues (100% unsupervised TF-IDF + NMF)
 
 def extract_top_3_issues(df_active):
-    """
-    Mengekstrak 3 Isu / Temuan Utama teratas secara dinamis dari korpus aktif
-    berdasarkan volume sebutan, polaritas sentimen IndoBERT, dan sebaran multiplatform.
-    """
+    """Mengekstrak 3 Isu / Temuan Utama teratas secara 100% dinamis (TF-IDF + NMF) tanpa preset."""
     if df_active is None or len(df_active) == 0:
         return []
-    return _extract_top_3_issues_cached(df_active, _df_sig(df_active))
-
-
-@st.cache_data(show_spinner=False, max_entries=16)
-def _extract_top_3_issues_cached(_df_active, _cache_key):
-    df_active = _df_active
-    total_len = len(df_active)
-    scored_issues = []
-    
-    for defn in ISSUE_DEFINITIONS:
-        pat = defn['pattern']
-        mask = df_active['raw_content'].str.contains(pat, case=False, na=False) if 'raw_content' in df_active.columns else pd.Series(False, index=df_active.index)
-        sub_df = df_active[mask]
-        vol = len(sub_df)
-        if vol == 0:
-            continue
-            
-        pos = int((sub_df['sentiment_name'] == 'Positif').sum()) if 'sentiment_name' in sub_df.columns else 0
-        neu = int((sub_df['sentiment_name'] == 'Netral').sum()) if 'sentiment_name' in sub_df.columns else 0
-        neg = int((sub_df['sentiment_name'] == 'Negatif').sum()) if 'sentiment_name' in sub_df.columns else 0
-        
-        pos_pct = round(pos / vol * 100, 1)
-        neu_pct = round(neu / vol * 100, 1)
-        neg_pct = round(neg / vol * 100, 1)
-        
-        if pos >= neu and pos >= neg:
-            prim_sent = "Positif"
-            prim_color = "#10B981"
-        elif neg >= pos and neg >= neu:
-            prim_sent = "Negatif"
-            prim_color = "#EF4444"
-        else:
-            prim_sent = "Netral"
-            prim_color = "#F59E0B"
-            
-        if 'platform' in sub_df.columns and len(sub_df) > 0:
-            plat_vc = sub_df['platform'].value_counts()
-            top_plat = plat_vc.index[0]
-            top_plat_count = int(plat_vc.iloc[0])
-        else:
-            top_plat = 'Multiplatform'
-            top_plat_count = vol
-            
-        # Daily timeline dengan rincian sentimen real per hari (crosstab vektor)
-        daily_series = []
-        if 'date' in sub_df.columns and not sub_df['date'].dropna().empty:
-            date_key = sub_df['date_only'] if 'date_only' in sub_df.columns else sub_df['date'].dt.date
-            if 'sentiment_name' in sub_df.columns:
-                ct = pd.crosstab(date_key, sub_df['sentiment_name'])
-                for d_val, row in ct.iterrows():
-                    d_pos = int(row.get('Positif', 0))
-                    d_neu = int(row.get('Netral', 0))
-                    d_neg = int(row.get('Negatif', 0))
-                    c_val = int(row.sum())
-                    daily_series.append((d_val, c_val, d_pos, d_neu, d_neg))
-                del ct
-            else:
-                vc_d = date_key.value_counts()
-                for d_val, c_val in vc_d.items():
-                    daily_series.append((d_val, int(c_val), 0, 0, 0))
-            daily_series.sort(key=lambda x: x[0])
-            peak_entry = max(daily_series, key=lambda x: x[1]) if daily_series else (None, 0, 0, 0, 0)
-            id_m = {1: 'Jan', 2: 'Feb', 3: 'Mar', 4: 'Apr', 5: 'Mei', 6: 'Jun', 7: 'Jul', 8: 'Agu', 9: 'Sep', 10: 'Okt', 11: 'Nov', 12: 'Des'}
-            if peak_entry[0]:
-                peak_str = f"{peak_entry[0].day:02d} {id_m.get(peak_entry[0].month, peak_entry[0].strftime('%b'))}"
-            else:
-                peak_str = '-'
-            peak_vol = peak_entry[1]
-        else:
-            peak_str = '-'
-            peak_vol = 0
-
-        # Ekstraksi dinamis kata kunci nyata & lapis narasi dari unggahan asli di sub_df
-        top_kws_issue = [w for w, _ in _get_frequent_words(sub_df, max_words=5)]
-        kw_str = ", ".join(top_kws_issue[:4]) if top_kws_issue else defn['short_name']
-        dyn_sub_headline = f"Dominan di {top_plat} ({top_plat_count:,} sebutan) • Kata kunci nyata: {kw_str}".replace(',', '.')
-
-        # Bangun 5 Lapis Narasi murni dari post riil berinteraksi tertinggi (dedup snippet)
-        dyn_layers = []
-        cand_df = sub_df.sort_values(by='total_engagement', ascending=False).head(60) if 'total_engagement' in sub_df.columns else sub_df.head(60)
-        seen_snips = set()
-        for _, r in cand_df.iterrows():
-            raw_t = re.sub(r'\s+', ' ', str(r.get('raw_content', r.get('cleaned_content', ''))).strip())
-            if len(raw_t) < 15:
-                continue
-            key_s = raw_t[:32].lower()
-            if key_s in seen_snips:
-                continue
-            seen_snips.add(key_s)
-            s_nm = str(r.get('sentiment_name', 'Netral'))
-            s_col = '#10B981' if s_nm == 'Positif' else ('#EF4444' if s_nm == 'Negatif' else '#64748B')
-            r_plat = str(r.get('platform', 'Web'))
-            r_auth = str(r.get('author', 'Anonim')).strip()[:20]
-            r_dt = str(r.get('date_str', ''))
-            r_title = f"{r_plat} • {r_auth}" + (f" ({r_dt})" if r_dt else "")
-            r_snip = raw_t[:115] + ("..." if len(raw_t) > 115 else "")
-            dyn_layers.append((r_title, s_nm, s_col, r_snip))
-            if len(dyn_layers) >= 5:
-                break
-
-        dyn_counter = (
-            f"Fokus respon pada {top_plat} ({top_plat_count:,} sebutan, kritik {neg_pct}%, positif {pos_pct}%). "
-            f"Prioritaskan klarifikasi faktual & dokumentasi lapangan terkait istilah kunci: {kw_str}."
-        ).replace(',', '.')
-
-        scored_issues.append({
-            'id': defn['id'],
-            'name': defn['name'],
-            'short_name': defn['short_name'],
-            'sub_headline': dyn_sub_headline,
-            'counter_narrative': dyn_counter,
-            'layers': dyn_layers,
-            'vol': vol,
-            'vol_pct': round(vol / total_len * 100, 1),
-            'pos': pos, 'pos_pct': pos_pct,
-            'neu': neu, 'neu_pct': neu_pct,
-            'neg': neg, 'neg_pct': neg_pct,
-            'primary_sentiment': prim_sent,
-            'primary_color': prim_color,
-            'top_platform': top_plat,
-            'top_platform_count': top_plat_count,
-            'peak_str': peak_str,
-            'peak_vol': peak_vol,
-            'daily_series': daily_series,
-        })
-        
-    scored_issues.sort(key=lambda x: x['vol'], reverse=True)
-    return scored_issues[:3]
+    return _discover_dynamic_issues(df_active, max_topics=3)
 
 
 # ==============================================================================
@@ -2200,79 +2258,8 @@ def render_slide_8_chapter_2(df, selected_topic='Semua', topic_label=None, **kwa
 # SLIDE 9: TOPIK & NARASI - LEMBAGA ISLAM INDONESIA (LII)
 # ==============================================================================
 @st.cache_data(show_spinner=False, max_entries=16)
-def _calc_slide9_clusters_cached(_df_k, _cache_key):
-    CLUSTER_DEFINITIONS = [
-        {
-            'name': 'Filantropi Zakat & Kemanusiaan (BAZNAS, LAZISMU, LAZISNU)',
-            'short_name': 'Filantropi Zakat',
-            'pattern': r'\b(?:baznas|baznaz|lazismu|lazisnu|zakat|infak|sedekah|bantuan|kemanusiaan|santunan|bencana)\b',
-        },
-        {
-            'name': 'Pendidikan, Pesantren, Sekolah/Kampus & Beasiswa',
-            'short_name': 'Pendidikan & Pesantren',
-            'pattern': r'\b(?:pesantren|ponpes|santri|sekolah|universitas|kampus|madrasah|beasiswa|pendidikan)\b',
-        },
-        {
-            'name': 'Kelembagaan & Kepemimpinan (PBNU, PP Muh & BAZNAS RI)',
-            'short_name': 'Kelembagaan Utama',
-            'pattern': r'\b(?:pbnu|pp\s+muhammadiyah|baznas\s+ri|muktamar|tanwir|harlah|milad|pwnu|pwm|pengurus)\b',
-        },
-        {
-            'name': 'Banom NU & Ortom Muh (Ansor/Banser, Muslimat, Aisyiyah, IMM)',
-            'short_name': 'Banom & Ortom',
-            'pattern': r'\b(?:ansor|banser|muslimat|fatayat|aisyiyah|pemuda\s+muhammadiyah|imm|nahdliyin|kader)\b',
-        },
-        {
-            'name': 'Kesehatan, Amal Usaha & Pemberdayaan UMKM Umat',
-            'short_name': 'Kesehatan & UMKM',
-            'pattern': r'\b(?:amal\s+usaha|pku|rumah\s+sehat|kesehatan|klinik|umkm|ekonomi|pemberdayaan|wakaf)\b',
-        },
-        {
-            'name': 'Kebangsaan, Moderasi, Kalender Ibadah & Akuntabilitas',
-            'short_name': 'Kebangsaan & Tata Kelola',
-            'pattern': r'\b(?:tambang|konsesi|politik|moderasi|toleransi|kebangsaan|audit|transparansi|hisab|rukyat)\b',
-        }
-    ]
-
-    clusters_data = []
-    for c in CLUSTER_DEFINITIONS:
-        mask = _df_k['raw_content'].str.contains(c['pattern'], case=False, na=False) if 'raw_content' in _df_k.columns else pd.Series(False, index=_df_k.index)
-        sub = _df_k[mask]
-        cnt = len(sub)
-        if cnt == 0:
-            continue
-        pos_cnt = int((sub['sentiment_name'] == 'Positif').sum()) if 'sentiment_name' in sub.columns else 0
-        neu_cnt = int((sub['sentiment_name'] == 'Netral').sum()) if 'sentiment_name' in sub.columns else 0
-        neg_cnt = int((sub['sentiment_name'] == 'Negatif').sum()) if 'sentiment_name' in sub.columns else 0
-
-        pos_p = round((pos_cnt / max(1, cnt)) * 100, 1)
-        neg_p = round((neg_cnt / max(1, cnt)) * 100, 1)
-
-        if neg_p >= 20:
-            status_html = '<span style="color:#EF4444; font-weight:700;">negatif</span>'
-        elif pos_p >= 30:
-            status_html = '<span style="color:#10B981; font-weight:700;">positif</span>'
-        else:
-            status_html = '<span style="color:#F59E0B; font-weight:700;">campur</span>'
-
-        top_real_terms = _get_frequent_words(sub, max_words=3)
-        ev_str = ", ".join(f"{w} ({n:,})" for w, n in top_real_terms) if top_real_terms else f"{cnt:,} sebutan"
-
-        clusters_data.append({
-            'name': c['name'],
-            'short_name': c['short_name'],
-            'cnt': cnt,
-            'pos_cnt': pos_cnt,
-            'neu_cnt': neu_cnt,
-            'neg_cnt': neg_cnt,
-            'pos_p': pos_p,
-            'neg_p': neg_p,
-            'status_html': status_html,
-            'ev_str': ev_str
-        })
-
-    clusters_data.sort(key=lambda x: x['cnt'], reverse=True)
-    return clusters_data
+def _calc_slide9_clusters_cached(_df_k, cache_key):
+    return _discover_dynamic_issues(_df_k, max_topics=6)
 
 
 def render_slide_9_main_topics(df, selected_topic='Semua', topic_label=None, **kwargs):
@@ -2551,7 +2538,7 @@ def render_slide_12_special_issue_3(df, selected_topic='Semua', topic_label=None
 # SUPLEMEN 3: AKSI KEMANUSIAAN & TANGGAP BENCANA LII (BTB BAZNAS, MDMC & LPBI NU)
 # ==============================================================================
 @st.cache_data(show_spinner=False, max_entries=16)
-def _calc_slide12_disaster_cached(_df, _cache_key):
+def _calc_slide12_disaster_cached(_df, cache_key):
     d_pattern = r'\b(?:banjir|longsor|gempa|bencana|darurat|kemanusiaan|palestina|gaza|mdmc|lpbi|btb|tanggap\s+bencana|kebakaran|relawan|korban)\b'
     if 'raw_content' not in _df.columns or len(_df) == 0:
         return {'total_dis': 0, 'banjir_cnt': 0, 'gempa_longsor_cnt': 0, 'palestina_cnt': 0, 'bantuan_cnt': 0, 'dis_pos': 0, 'dis_neg': 0, 'dis_pos_pct': 0.0, 'top_loc_name': 'Wilayah Terpantau', 'pos_items': [], 'neg_items': []}
@@ -2710,8 +2697,8 @@ def render_slide_13_bot_organic_audit(df, selected_topic='Semua', topic_label=No
     id_m = {1: 'Jan', 2: 'Feb', 3: 'Mar', 4: 'Apr', 5: 'Mei', 6: 'Jun', 7: 'Jul', 8: 'Agu', 9: 'Sep', 10: 'Okt', 11: 'Nov', 12: 'Des'}
     valid_dates = sorted(df['date'].dropna().dt.date.unique()) if ('date' in df.columns and len(df) > 0) else []
     
-    start_d = valid_dates[0] if valid_dates else datetime.date(2026, 11, 9)
-    end_d = valid_dates[-1] if valid_dates else datetime.date(2026, 11, 15)
+    start_d = valid_dates[0] if valid_dates else m.get('start_d_obj', datetime.date.today())
+    end_d = valid_dates[-1] if valid_dates else m.get('end_d_obj', start_d)
     start_str = f"{start_d.day:02d} {id_m.get(start_d.month, start_d.strftime('%b'))}"
     end_str = f"{end_d.day:02d} {id_m.get(end_d.month, end_d.strftime('%b'))} {end_d.year}"
     
@@ -3046,7 +3033,7 @@ def render_slide_14_intelligence_projections(df, selected_topic='Semua', topic_l
     else:
         last_3 = []
         prior_3 = []
-        end_date = datetime.date(2026, 11, 18)
+        end_date = m.get('end_d_obj', datetime.date.today())
         
     start_recent = last_3[0] if last_3 else end_date
     start_recent_str = f"{start_recent.day:02d} {id_m.get(start_recent.month, start_recent.strftime('%b'))}"
@@ -3058,9 +3045,10 @@ def render_slide_14_intelligence_projections(df, selected_topic='Semua', topic_l
     df_last_3 = df[df['date'].dt.date.isin(last_3)] if (last_3 and 'date' in df.columns) else df
     df_prior_3 = df[df['date'].dt.date.isin(prior_3)] if (prior_3 and 'date' in df.columns) else df
     
-    # Analisis pergerakan volume & sentimen untuk setiap kluster isu Lembaga Islam Indonesia (LII)
+    # Analisis pergerakan volume & sentimen untuk kluster isu aktif (100% NMF dinamis)
     trends = []
-    for defn in ISSUE_DEFINITIONS:
+    proj_defns = _discover_dynamic_issues(df, max_topics=8)
+    for defn in proj_defns:
         pat = defn['pattern']
         m_last = df_last_3['raw_content'].str.contains(pat, case=False, na=False) if 'raw_content' in df_last_3.columns else pd.Series(False, index=df_last_3.index)
         m_prior = df_prior_3['raw_content'].str.contains(pat, case=False, na=False) if 'raw_content' in df_prior_3.columns else pd.Series(False, index=df_prior_3.index)
@@ -3344,7 +3332,7 @@ def render_slide_framing_analysis(df, selected_topic='Semua', topic_label=None, 
 # SUPLEMEN 4 (BAB 2): PENCARIAN SENTIMEN & EKSPLORASI ASPEK INTERAKTIF (SCROLLABLE)
 # ==============================================================================
 @st.cache_data(show_spinner=False, max_entries=16)
-def _supp4_quick_suggestions_cached(_df, _cache_key):
+def _supp4_quick_suggestions_cached(_df, cache_key):
     ents_s, locs_s, _ = _extract_specific_topic_details(_df, topic_key=None)
     quick_suggestions = []
     for item_s in (ents_s[:3] + locs_s[:3]):
@@ -3658,8 +3646,10 @@ def render_slide_15_chapter_3(df, selected_topic='Semua', topic_label=None, **kw
     id_m = {1: 'Jan', 2: 'Feb', 3: 'Mar', 4: 'Apr', 5: 'Mei', 6: 'Jun', 7: 'Jul', 8: 'Agu', 9: 'Sep', 10: 'Okt', 11: 'Nov', 12: 'Des'}
     valid_dates = sorted(df['date'].dropna().dt.date.unique()) if ('date' in df.columns and len(df) > 0) else []
     
-    d16_str = f"{valid_dates[-2].day:02d} {id_m.get(valid_dates[-2].month, '')}" if len(valid_dates) >= 2 else (f"{valid_dates[-1].day:02d} {id_m.get(valid_dates[-1].month, '')}" if len(valid_dates) == 1 else "15 Nov")
-    d17_str = f"{valid_dates[-1].day:02d} {id_m.get(valid_dates[-1].month, '')}" if len(valid_dates) >= 1 else "16 Nov"
+    d16_d = valid_dates[-2] if len(valid_dates) >= 2 else (valid_dates[-1] if len(valid_dates) == 1 else m.get('start_d_obj'))
+    d17_d = valid_dates[-1] if len(valid_dates) >= 1 else m.get('end_d_obj')
+    d16_str = _fmt_id_date(d16_d, False) if d16_d else m.get('start_str', '-')
+    d17_str = _fmt_id_date(d17_d, False) if d17_d else m.get('end_str', '-')
 
     render_chapter_break(
         3,
@@ -3693,14 +3683,12 @@ def render_slide_16_daily_nov15(df, selected_topic='Semua', topic_label=None, **
     elif len(valid_dates) == 1:
         target_d = valid_dates[0]
     else:
-        target_d = datetime.date(2026, 11, 15)
+        target_d = m.get('start_d_obj', datetime.date.today())
         
     d_str = f"{target_d.day:02d} {id_m.get(target_d.month, target_d.strftime('%b'))}"
     full_d_str = f"{target_d.day:02d} {id_m.get(target_d.month, target_d.strftime('%b'))} {target_d.year}"
     
-    df_day = df[df['date'].dt.date == target_d] if ('date' in df.columns and len(df) > 0) else df
-    if len(df_day) == 0:
-        df_day = df
+    df_day = df[df['date'].dt.date == target_d] if ('date' in df.columns and len(df) > 0) else df.head(0)
         
     vol_day = len(df_day)
     neg_day = int((df_day['sentiment_name'] == 'Negatif').sum()) if 'sentiment_name' in df_day.columns else 0
@@ -3861,13 +3849,11 @@ def render_slide_17_daily_nov16(df, selected_topic='Semua', topic_label=None, **
     id_m = {1: 'Jan', 2: 'Feb', 3: 'Mar', 4: 'Apr', 5: 'Mei', 6: 'Jun', 7: 'Jul', 8: 'Agu', 9: 'Sep', 10: 'Okt', 11: 'Nov', 12: 'Des'}
     valid_dates = sorted(df['date'].dropna().dt.date.unique()) if ('date' in df.columns and len(df) > 0) else []
     
-    target_d = valid_dates[-1] if valid_dates else datetime.date(2026, 11, 16)
+    target_d = valid_dates[-1] if valid_dates else m.get('end_d_obj', datetime.date.today())
     d_str = f"{target_d.day:02d} {id_m.get(target_d.month, target_d.strftime('%b'))}"
     full_d_str = f"{target_d.day:02d} {id_m.get(target_d.month, target_d.strftime('%b'))} {target_d.year}"
     
-    df_day = df[df['date'].dt.date == target_d] if ('date' in df.columns and len(df) > 0) else df
-    if len(df_day) == 0:
-        df_day = df
+    df_day = df[df['date'].dt.date == target_d] if ('date' in df.columns and len(df) > 0) else df.head(0)
         
     vol_day = len(df_day)
     neg_day = int((df_day['sentiment_name'] == 'Negatif').sum()) if 'sentiment_name' in df_day.columns else 0
@@ -4037,7 +4023,7 @@ Perlu Diikuti Hari Ini (Murni Isu Aktif {d_str})
 # SLIDE 18: DAFTAR PANTAU SEPEKAN (WATCH LIST)
 # ==============================================================================
 @st.cache_data(show_spinner=False, max_entries=16)
-def _calc_slide18_watch_cached(_df, _cache_key):
+def _calc_slide18_watch_cached(_df, cache_key):
     raw_texts = _df['raw_content'].astype(str) if 'raw_content' in _df.columns else pd.Series(dtype=str)
     candidates = [
         {
@@ -4222,7 +4208,7 @@ Butir Pantau Strategis - Urut dari Prioritas Risiko
 # SLIDE 19: PRIORITAS TINDAKAN & METODOLOGI
 # ==============================================================================
 @st.cache_data(show_spinner=False, max_entries=16)
-def _calc_slide19_actions_cached(_df, _cache_key):
+def _calc_slide19_actions_cached(_df, cache_key):
     from src.tab_sentiment_drilldown import classify_regions_and_issues_series, get_issue_solution
     dyn_acts_rows = []
     if _df is not None and len(_df) > 0:

@@ -428,7 +428,7 @@ with st.sidebar:
         if len(date_range) == 2:
             start_d, end_d = date_range[0], date_range[1]
         elif len(date_range) == 1:
-            start_d, end_d = date_range[0], default_end
+            start_d, end_d = date_range[0], date_range[0]
 
     def format_indo_date(d):
         if not d:
@@ -451,6 +451,12 @@ with st.sidebar:
 
     # Apply filters
     df_filtered = filter_dataset(df_raw, selected_topic=selected_topic, selected_platform=selected_platform, start_date=start_d, end_date=end_d)
+    st.session_state['_mh_filter_ctx'] = {
+        'start_date': start_d,
+        'end_date': end_d,
+        'selected_platform': selected_platform,
+        'selected_topic': selected_topic,
+    }
 
     @st.cache_data(show_spinner=False, max_entries=16)
     def _cached_unique_authors(_df_f, _sig):
@@ -533,8 +539,12 @@ if "Format Laporan Harian" in view_mode:
 
     _id_m = {1: 'Jan', 2: 'Feb', 3: 'Mar', 4: 'Apr', 5: 'Mei', 6: 'Jun', 7: 'Jul', 8: 'Agu', 9: 'Sep', 10: 'Okt', 11: 'Nov', 12: 'Des'}
     _valid_d = sorted(df_filtered['date'].dropna().dt.date.unique()) if ('date' in df_filtered.columns and len(df_filtered) > 0) else []
-    _d16_lbl = f"{_valid_d[-2].day:02d} {_id_m.get(_valid_d[-2].month, '')}" if len(_valid_d) >= 2 else (f"{_valid_d[-1].day:02d} {_id_m.get(_valid_d[-1].month, '')}" if len(_valid_d) == 1 else "H-1")
-    _d17_lbl = f"{_valid_d[-1].day:02d} {_id_m.get(_valid_d[-1].month, '')}" if len(_valid_d) >= 1 else "Terkini"
+    _fb_start = start_d or datetime.date.today()
+    _fb_end = end_d or _fb_start
+    _d16_d = _valid_d[-2] if len(_valid_d) >= 2 else (_valid_d[-1] if len(_valid_d) == 1 else _fb_start)
+    _d17_d = _valid_d[-1] if len(_valid_d) >= 1 else _fb_end
+    _d16_lbl = f"{_d16_d.day:02d} {_id_m.get(_d16_d.month, '')}"
+    _d17_lbl = f"{_d17_d.day:02d} {_id_m.get(_d17_d.month, '')}"
     s16_label = f"Slide 16: Laporan Harian ({_d16_lbl})"
     s17_label = f"Slide 17: Laporan Harian Terkini ({_d17_lbl})"
 
@@ -698,10 +708,10 @@ if "Format Laporan Harian" in view_mode:
 
     st.write("")
     if not view_all_mh:
-        mh_pages[selected_mh_slide](df_filtered, selected_topic=selected_topic, topic_label=selected_topic, date_str=date_display, df_full=df_raw)
+        mh_pages[selected_mh_slide](df_filtered, selected_topic=selected_topic, topic_label=selected_topic, date_str=date_display, df_full=df_raw, start_date=start_d, end_date=end_d, selected_platform=selected_platform)
     else:
         for s_idx, (s_name, s_func) in enumerate(mh_pages.items(), 1):
-            s_func(df_filtered, selected_topic=selected_topic, topic_label=selected_topic, date_str=date_display, df_full=df_raw)
+            s_func(df_filtered, selected_topic=selected_topic, topic_label=selected_topic, date_str=date_display, df_full=df_raw, start_date=start_d, end_date=end_d, selected_platform=selected_platform)
             if s_idx < len(mh_pages):
                 st.markdown("<div style='margin: 40px 0; border-bottom: 2px dashed #CBD5E1;'></div>", unsafe_allow_html=True)
 
