@@ -19,9 +19,14 @@ import time
 import signal
 import sqlite3
 import argparse
+import threading
 import subprocess
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, datetime, timedelta, timezone
+
+_ACTIVE_PROCS: set = set()
+_PROCS_LOCK = threading.Lock()
+_STOP_EVENT = threading.Event()
 
 if sys.platform == "win32":
     try:
@@ -365,8 +370,41 @@ def _build_runner_args(plat_key: str, span_days: int, args) -> list[str]:
     return cli_args
 
 
+def _terminate_proc(proc, grace_sec: float = 4.0):
+    """Menghentikan proses beserta process group-nya dengan aman (SIGINT -> SIGTERM -> SIGKILL)."""
+    if proc is None or proc.poll() is not None:
+        return
+    try:
+        if os.name != "nt":
+            pgid = os.getpgid(proc.pid)
+            os.killpg(pgid, signal.SIGINT)
+            try:
+                proc.wait(timeout=grace_sec)
+                return
+            except subprocess.TimeoutExpired:
+                os.killpg(pgid, signal.SIGTERM)
+                time.sleep(1.5)
+                if proc.poll() is None:
+                    os.killpg(pgid, signal.SIGKILL)
+        else:
+            proc.terminate()
+    except Exception:
+        pass
+
+
+def _terminate_all_active_procs():
+    """Menghentikan seluruh subprocess scraper aktif saat user menekan Ctrl+C."""
+    _STOP_EVENT.set()
+    with _PROCS_LOCK:
+        procs = list(_ACTIVE_PROCS)
+    for p in procs:
+        _terminate_proc(p)
+
+
 def _run_one_platform(plat_key: str, since_d: date, until_d: date, args) -> bool:
     """Menjalankan satu skrip scraper platform untuk rentang [since_d, until_d]."""
+    if _STOP_EVENT.is_set():
+        return False
     plat_name, csv_file, script_name, _ = PLATFORMS[plat_key]
     script_path = os.path.join(COLAB_DIR, script_name)
     if not os.path.exists(script_path):
@@ -399,30 +437,23 @@ def _run_one_platform(plat_key: str, since_d: date, until_d: date, args) -> bool
         if os.name != "nt":
             popen_kw["start_new_session"] = True
         proc = subprocess.Popen(cmd, **popen_kw)
+        with _PROCS_LOCK:
+            _ACTIVE_PROCS.add(proc)
         rc = proc.wait(timeout=args.timeout)
         print(f"[END {plat_name.upper()}] exit={rc} ({time.time() - t0:.1f}s)", flush=True)
         return rc == 0
     except subprocess.TimeoutExpired:
         print(f"[TIMEOUT {plat_name.upper()}] melewati {args.timeout}s -> proses dihentikan aman.", flush=True)
-        if proc is not None:
-            try:
-                if os.name != "nt":
-                    os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
-                    time.sleep(2.0)
-                    os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
-                else:
-                    proc.kill()
-            except Exception:
-                pass
+        _terminate_proc(proc)
         return False
     except KeyboardInterrupt:
         print(f"\n[INTERRUPTED {plat_name.upper()}] Dihentikan user.")
-        if proc is not None:
-            try:
-                proc.terminate()
-            except Exception:
-                pass
+        _terminate_proc(proc)
         raise
+    finally:
+        if proc is not None:
+            with _PROCS_LOCK:
+                _ACTIVE_PROCS.discard(proc)
 
 
 def run_backfill(
@@ -465,9 +496,12 @@ def run_backfill(
                 if not grp_keys:
                     continue
                 print(f"\n--- Menjalankan {grp_name}: {', '.join(grp_keys)} ---")
-                with ThreadPoolExecutor(max_workers=len(grp_keys)) as pool:
+                pool = ThreadPoolExecutor(max_workers=len(grp_keys))
+                try:
                     fut_map = {}
                     for idx, pk in enumerate(grp_keys):
+                        if _STOP_EVENT.is_set():
+                            break
                         if idx > 0:
                             time.sleep(5.0)
                         fut_map[pool.submit(_run_one_platform, pk, w_s, w_e, args)] = pk
@@ -478,6 +512,12 @@ def run_backfill(
                         except Exception as exc:
                             print(f"[ERROR {pk}] {exc}")
                             results[(str(w_s), str(w_e), pk)] = False
+                    pool.shutdown(wait=True)
+                except KeyboardInterrupt:
+                    print("\n[CTRL+C] Menghentikan seluruh proses scraper aktif...")
+                    _terminate_all_active_procs()
+                    pool.shutdown(wait=False, cancel_futures=True)
+                    raise
         else:
             for pk in platform_keys:
                 results[(str(w_s), str(w_e), pk)] = _run_one_platform(pk, w_s, w_e, args)
@@ -582,6 +622,17 @@ def build_arg_parser() -> argparse.ArgumentParser:
 
 def main(argv=None):
     _load_dotenv_safe()
+    _STOP_EVENT.clear()
+
+    def _on_sigterm(signum, frame):
+        _terminate_all_active_procs()
+        raise KeyboardInterrupt
+
+    try:
+        signal.signal(signal.SIGTERM, _on_sigterm)
+    except Exception:
+        pass
+
     parser = build_arg_parser()
     args = parser.parse_args(argv)
 
@@ -600,7 +651,12 @@ def main(argv=None):
     if not windows:
         return
 
-    run_backfill(windows, platform_keys, args)
+    try:
+        run_backfill(windows, platform_keys, args)
+    except KeyboardInterrupt:
+        _terminate_all_active_procs()
+        print("\n[STOPPED] Date-targeted scraper dihentikan dengan aman.")
+        sys.exit(130)
 
 
 if __name__ == "__main__":
