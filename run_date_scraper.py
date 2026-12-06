@@ -131,7 +131,8 @@ def _group_contiguous_dates(dates: list[date]) -> list[tuple[date, date]]:
 def _load_database_frame() -> tuple[pd.DataFrame, str]:
     """Membaca sumber data paling lengkap antara SQLite warehouse (jika non-kosong) dan Parquet."""
     db_candidates = [
-        os.path.join(DATA_DIR, "lii_master.db" if IS_LII else "pu_master.db"),
+        os.path.join(DATA_DIR, "lii_master.db" if IS_LII else "kemenpu_master.db"),
+        os.path.join(DATA_DIR, "pu_master.db"),
         os.path.join(DATA_DIR, "master_corpus.db"),
     ]
     pq_path = os.path.join(DATA_DIR, "enriched_corpus_for_sna.parquet")
@@ -304,26 +305,42 @@ def _clear_overlapping_window_markers(since_d: date, until_d: date, platform_key
     if "youtube" in platform_keys:
         patterns.append(".youtube_windows_done*.json")
     s_iso, u_iso = since_d.isoformat(), until_d.isoformat()
+
+    def _overlaps(key: str) -> bool:
+        s_key = str(key)
+        if s_key.endswith("|FULL"):
+            return True
+        parts = s_key.split("|")
+        if len(parts) >= 3:
+            w_s = parts[-2][:10]
+            w_e = parts[-1][:10]
+            if len(w_s) == 10 and len(w_e) == 10 and not (w_e < s_iso or w_s > u_iso):
+                return True
+        return False
+
     for pat in patterns:
         for fp in glob.glob(os.path.join(SCRAPE_DIR, pat)):
             try:
                 with open(fp, "r", encoding="utf-8") as f:
                     items = json.load(f)
-                kept = []
-                removed = 0
-                for key in items:
-                    parts = str(key).split("|")
-                    if len(parts) >= 3:
-                        w_s = parts[-2][:10]
-                        w_e = parts[-1][:10]
-                        if len(w_s) == 10 and len(w_e) == 10 and not (w_e < s_iso or w_s > u_iso):
-                            removed += 1
-                            continue
-                    kept.append(key)
-                if removed:
-                    with open(fp, "w", encoding="utf-8") as f:
-                        json.dump(kept, f)
-                    print(f"[WINDOW RESET] {os.path.basename(fp)}: menghapus {removed} marker tumpang-tindih ({s_iso}..{u_iso}).")
+                if isinstance(items, dict):
+                    done_list = list(items.get("done", []))
+                    empty_list = list(items.get("empty", []))
+                    kept_done = [k for k in done_list if not _overlaps(k)]
+                    removed = (len(done_list) - len(kept_done)) + len(empty_list)
+                    if removed > 0:
+                        items["done"] = kept_done
+                        items["empty"] = []
+                        with open(fp, "w", encoding="utf-8") as f:
+                            json.dump(items, f)
+                        print(f"[WINDOW RESET] {os.path.basename(fp)}: menghapus {removed} marker/empty tumpang-tindih ({s_iso}..{u_iso}).")
+                elif isinstance(items, list):
+                    kept = [k for k in items if not _overlaps(k)]
+                    removed = len(items) - len(kept)
+                    if removed > 0:
+                        with open(fp, "w", encoding="utf-8") as f:
+                            json.dump(kept, f)
+                        print(f"[WINDOW RESET] {os.path.basename(fp)}: menghapus {removed} marker tumpang-tindih ({s_iso}..{u_iso}).")
             except Exception:
                 pass
 
@@ -365,6 +382,8 @@ def _build_runner_args(plat_key: str, span_days: int, args) -> list[str]:
     if plat_key == "twitter":
         if span_days <= 5 and not args.force_slice:
             cli_args.append("--no-slice")
+        elif span_days <= 35:
+            cli_args.append("--slice=week")
     elif plat_key == "instagram" and not IS_LII:
         cli_args.extend(["--rescan", "--google"])
     return cli_args
@@ -419,6 +438,7 @@ def _run_one_platform(plat_key: str, since_d: date, until_d: date, args) -> bool
     env["SCRAPE_SINCE"] = since_d.isoformat()
     env["SCRAPE_UNTIL"] = until_d.isoformat()
     env["SCRAPE_TARGETED"] = "1"
+    env.setdefault("ACCOUNT_LOCK_WAIT_SEC", str(max(int(args.timeout or 10800), 10800)))
     if IS_LII:
         env["PROJECT_MODE"] = "LII"
     if args.target:
@@ -609,7 +629,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--topic", type=str, default=None, help="Filter topik opsional")
     parser.add_argument("--all-keywords", action="store_true", help="Pakai seluruh keyword (termasuk turunan pada IG/Threads)")
     parser.add_argument("--target", type=int, default=None, help="Target kuota per keyword (opsional)")
-    parser.add_argument("--timeout", type=int, default=3600, help="Batas waktu per platform per window dalam detik (default: 3600)")
+    parser.add_argument("--timeout", type=int, default=10800, help="Batas waktu per platform per window dalam detik (default: 10800)")
     parser.add_argument("--parallel", action="store_true", help="Jalankan paralel per grup (cepat untuk Ubuntu Server)")
     parser.add_argument("--force-slice", action="store_true", help="Tetap aktifkan time-window slicing Twitter walau rentang <= 5 hari")
     parser.add_argument("--headless", dest="headless", action="store_true", default=None, help="Paksa Chrome headless")

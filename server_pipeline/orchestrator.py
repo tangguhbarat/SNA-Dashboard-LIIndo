@@ -267,6 +267,8 @@ def _cleanup_room_chrome_caches(room_home: str, profile_globs: list | None = Non
     removed = 0
     for gpat in globs:
         for prof in glob.glob(os.path.join(room_home, gpat)):
+            if any(os.path.lexists(os.path.join(prof, lk)) for lk in ("SingletonLock", "SingletonCookie", "SingletonSocket")):
+                continue
             for rel in (
                 os.path.join("Default", "Cache"),
                 os.path.join("Default", "Code Cache"),
