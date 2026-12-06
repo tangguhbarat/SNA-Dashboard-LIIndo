@@ -191,7 +191,7 @@ def _run_scrapers_parallel(specs: list, stagger_sec: float = 6.0) -> dict:
 
 def _ingest_label_and_publish(platforms: list, mode: str, rebuild_sna: bool, dry_run: bool):
     stats = ingest_scraped_csvs(platforms=platforms)
-    print(f"[DB INGEST] Baru masuk={stats['inserted_new']:,} | Engagement diperbarui={stats['updated_existing']:,} | Detail={stats['by_platform']}")
+    print(f"[DB INGEST] Baru masuk={stats['inserted_new']:,} | Engagement diperbarui={stats['updated_existing']:,} | Ditolak(nyasar)={stats.get('rejected_irrelevant', 0):,} | Detail={stats['by_platform']}")
 
     unlabeled = fetch_unlabeled_posts(limit=10_000)
     al_saved = 0

@@ -124,6 +124,11 @@ _RE_SPAM_ADS = re.compile(
     r'^(?:wts|wtb|wtt)\b',
     re.I,
 )
+_RE_NEWS_INDEX_NOISE = re.compile(
+    r'^(?:nan|none|null)\s*\|\s*(?:kumpulan\s+topik|berita\s+terbaru|berita\s+terkini)|'
+    r'^berita\s+(?:terkini\s+harian|terbaru\s+hari\s+ini)\b.*(?:\(\d+\)|\bterbaru\s+hari\s+ini\b)',
+    re.I,
+)
 
 # ==============================================================================
 # 4. ENTITAS & KONTEKS BERTINGKAT PER TOPIK LII
@@ -135,6 +140,7 @@ _RE_NU_TIER_A = re.compile(
     r'gp\s*ansor|ansor|banser|muslimat\s*nu|fatayat\s*nu|ipnu|ippnu|pmii|kmnu|'
     r'lazisnu|nu\s*care|nu\s*online|tvnu|tv\s*nu|jatman|lbm[\s\-]*nu|rm[\s\-]*nu|'
     r'ma[\'\u2019`]?arif\s+nu|unusia|unusa|unugiri|unuja|unugha|unusida|unublitar|unucirebon|'
+    r'unu\s+(?:jogja|yogyakarta|surabaya|kalbar|kaltim|lampung|cirebon|purwokerto|ntb|sultra|sumut|sidoarjo)|'
     r'tebuireng|lirboyo|ploso|krapyak|ahl[ui]s?sun+ah\s+wal\s*jama[\'\u2019`]?ah|aswaja|islam\s+nusantara|ulama\s+nusantara|ala\s+nu|'
     r'rais\s*aam|ro[\'\u2019`]?is\s*aam|katib\s*aam|tanfidziyah|syuriah|syuriyah|'
     r'muktamar\s+nu|pascamuktamar|pramuktamar|harlah\s+nu|munas\s+nu|konbes\s+nu|khittah\s+nu|'
@@ -174,7 +180,7 @@ _RE_MUH_TIER_A = re.compile(
     r'ahmad\s+dahlan|siti\s+walidah|nyai\s+walidah|haedar\s+nashir|abdul\s+mu[\'\u2019`]?ti|'
     r'abdul\s+muti|din\s+syamsuddin|syafii\s+maarif|amien\s+rais|busyro\s+muqoddas|'
     r'hisab\s+hakiki|wujudul\s+hilal|khgt|kalender\s+hijriah\s+global|'
-    r'unismuh|uhamka|umsida|umsu)\b|'
+    r'unismuh|uhamka|umsida|umsu|unmuh(?:\s+\w+)?|umri)\b|'
     r'[#@][a-z0-9_.]*(?:muhammadiyah|aisyiyah|lazismu|pemudamuhammadiyah|immmuhammadiyah|lensamu|tvmu)[a-z0-9_]*',
     re.I,
 )
@@ -182,7 +188,7 @@ _RE_MUH_SHORT_ORGS = re.compile(r'\b(?:aum|pwm|pdm|pcm|prm|imm|ipm|umy|ums|umm|u
 _RE_MUH_CONTEXT = re.compile(
     r'\b(?:muhammad[iy]+ah|aisyiyah|tarjih|hisab|hilal|tanwir|muktamar|milad|ortom|'
     r'pengajian|kajian|dakwah|islam|muslim|umat|masjid|sekolah|sdm|smpm|smam|kampus|'
-    r'mahasiswa|kader|pimpinan|majelis|lembaga|persyarikatan|perserikatan|wakaf|zakat|infak)\b',
+    r'mahasiswa|alumni|rektor|wisuda|fakultas|prodi|tracer\s+study|kader|pimpinan|majelis|lembaga|persyarikatan|perserikatan|wakaf|zakat|infak)\b',
     re.I,
 )
 
@@ -280,6 +286,8 @@ def _detect_foreign_or_noise(text_norm, topic_hint):
             return 'OUT_OF_CONTEXT_SUNDA_BUKAN_NU', 'Kata "nu" merupakan bahasa Sunda ("yang"), bukan Nahdlatul Ulama'
 
     # 7. Spam iklan / judi / jualan / boilerplate (kecuali memang fatwa/sikap LII resmi)
+    if _RE_NEWS_INDEX_NOISE.search(text_norm):
+        return 'OUT_OF_CONTEXT_HOMONIM_SPAM', 'Halaman indeks / tag portal berita tanpa artikel relevan'
     if _RE_SPAM_ADS.search(text_norm) and not (
         _RE_NU_TIER_A.search(text_norm) or _RE_MUH_TIER_A.search(text_norm) or _RE_BAZNAS_TIER_A.search(text_norm)
     ):
