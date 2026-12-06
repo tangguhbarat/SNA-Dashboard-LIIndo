@@ -297,9 +297,19 @@ def _compute_until_0600_seconds(now_wib: datetime) -> int:
 
 def main():
     parser = argparse.ArgumentParser(description="LII 24/7 Automated Scraping + IndoBERT + SNA Orchestrator")
-    parser.add_argument("--mode", choices=["init", "fast30", "daily00", "retrain"], required=True)
+    parser.add_argument("--mode", choices=["init", "fast30", "daily00", "retrain", "backfill"], required=True)
     parser.add_argument("--skip-scrape", action="store_true", help="Lewati tahap scraping, langsung ingest + label + publish")
     parser.add_argument("--dry-run", action="store_true", help="Uji lokal tanpa git push ke GitHub")
+    parser.add_argument("--date", type=str, default=None, help="[backfill] 1 tanggal target (YYYY-MM-DD)")
+    parser.add_argument("--dates", nargs="+", default=None, help="[backfill] Beberapa tanggal target")
+    parser.add_argument("--since", type=str, default=None, help="[backfill] Tanggal awal rentang (YYYY-MM-DD)")
+    parser.add_argument("--until", type=str, default=None, help="[backfill] Tanggal akhir rentang (YYYY-MM-DD)")
+    parser.add_argument("--fill-gaps", action="store_true", help="[backfill] Otomatis cari & isi tanggal kosong di database")
+    parser.add_argument("--platforms", type=str, default="all", help="[backfill] all/fast/slow atau koma daftar platform")
+    parser.add_argument("--topic", type=str, default=None, help="[backfill] Filter topik opsional")
+    parser.add_argument("--target", type=int, default=None, help="[backfill] Target kuota per keyword")
+    parser.add_argument("--per-day", action="store_true", help="[backfill] Jalankan per hari secara terpisah")
+    parser.add_argument("--sequential", action="store_true", help="[backfill] Jalankan sekuensial (default backfill server: paralel)")
     args = parser.parse_args()
 
     now_wib = datetime.now(WIB)
@@ -393,6 +403,34 @@ def main():
             from server_pipeline.weekly_retrain import run_weekly_retraining
             res = run_weekly_retraining(epochs=3)
             print(f"[RETRAIN SUMMARY] {res}")
+
+    elif args.mode == "backfill":
+        import run_date_scraper
+        bk_argv = []
+        if args.date:
+            bk_argv += ["--date", args.date]
+        if args.dates:
+            bk_argv += ["--dates"] + list(args.dates)
+        if args.since:
+            bk_argv += ["--since", args.since]
+        if args.until:
+            bk_argv += ["--until", args.until]
+        if args.fill_gaps or (not args.date and not args.dates and not args.since and not args.until):
+            bk_argv.append("--fill-gaps")
+        if args.platforms:
+            bk_argv += ["--platforms", args.platforms]
+        if args.topic:
+            bk_argv += ["--topic", args.topic]
+        if args.target is not None:
+            bk_argv += ["--target", str(args.target)]
+        if args.per_day:
+            bk_argv.append("--per-day")
+        if not args.sequential:
+            bk_argv.append("--parallel")
+        bk_argv.append("--pipeline")
+        if args.dry_run:
+            bk_argv.append("--dry-run")
+        run_date_scraper.main(bk_argv)
 
 
 if __name__ == "__main__":
