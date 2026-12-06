@@ -366,7 +366,7 @@ def _build_runner_args(plat_key: str, span_days: int, args) -> list[str]:
         if span_days <= 5 and not args.force_slice:
             cli_args.append("--no-slice")
     elif plat_key == "instagram" and not IS_LII:
-        cli_args.append("--rescan")
+        cli_args.extend(["--rescan", "--google"])
     return cli_args
 
 
