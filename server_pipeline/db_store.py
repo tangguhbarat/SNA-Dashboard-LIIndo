@@ -476,6 +476,10 @@ def ingest_scraped_csvs(platforms=None, scrape_dir: str = SCRAPE_DIR, db_path: s
             shares = _safe_int(row.get("shares", 0))
             reposts = _safe_int(row.get("reposts", row.get("retweets", 0)))
             views = _safe_int(row.get("views", 0))
+            if likes < 1000 and comments >= 50_000:
+                comments = 0
+            if likes < 1000 and shares >= 50_000:
+                shares = 0
             tot_eng = likes + comments + shares + reposts
             reach = views + likes * 3 + comments * 5 + shares * 10 + reposts * 10
             h_str, m_str = _extract_entities_str(clean_c)
@@ -663,6 +667,51 @@ def export_active_parquet(
 
     if df.empty:
         return df
+
+    # Guardrail otomatis di setiap ekspor Parquet (termasuk fast30 tiap 30 menit):
+    # 1) Saring seluruh 7 platform dari data non-LII & rekonsiliasi topik
+    try:
+        from tools.relevance_filter import filter_lii_dataframe
+        df = filter_lii_dataframe(df)
+        if df.empty:
+            return df
+    except Exception:
+        pass
+
+    # 2) Sanitasi artefak parsing ID post (misal FB post ID terpotong di 500_000)
+    for col in ("likes", "comments", "shares", "reposts", "views"):
+        if col in df.columns:
+            df[col] = pd.to_numeric(df[col], errors="coerce").fillna(0).clip(lower=0, upper=500_000).astype("int32")
+    bad_comm = (df["likes"] < 1000) & (df["comments"] >= 50_000)
+    bad_sh = (df["likes"] < 1000) & (df["shares"] >= 50_000)
+    if bad_comm.any() or bad_sh.any():
+        df.loc[bad_comm, "comments"] = 0
+        df.loc[bad_sh, "shares"] = 0
+        df["total_engagement"] = (df["likes"] + df["comments"] + df["shares"] + df["reposts"]).astype("int32")
+        df["reach"] = (df["views"] + df["likes"] * 3 + df["comments"] * 5 + df["shares"] * 10 + df["reposts"] * 10).astype("int32")
+
+    # 3) Guardrail sentimen cepat & penyelarasan valensi 3-arah Sentimen x Emosi
+    try:
+        from src.data_loader import _apply_fast_lii_sentiment_guardrail
+        _apply_fast_lii_sentiment_guardrail(df)
+    except Exception:
+        pass
+    try:
+        if "emotion" in df.columns and "sentiment_name" in df.columns:
+            neg_mis = (df["sentiment_name"] == "Negatif") & (~df["emotion"].isin(["Anger", "Disgust", "Fear", "Sadness"]))
+            pos_mis = (df["sentiment_name"] == "Positif") & (~df["emotion"].isin(["Trust", "Joy", "Anticipation"]))
+            net_mis = (df["sentiment_name"] == "Netral") & (~df["emotion"].isin(["Neutral", "Anticipation", "Surprise"]))
+            mis = neg_mis | pos_mis | net_mis
+            if mis.any():
+                from src.sentiment_corrector import align_emotion_valence_9class
+                df.loc[mis, "emotion"] = [
+                    align_emotion_valence_9class(t, s, e)
+                    for t, s, e in zip(df.loc[mis, "cleaned_content"], df.loc[mis, "sentiment_name"], df.loc[mis, "emotion"])
+                ]
+                if "emotion_9" in df.columns:
+                    df.loc[mis, "emotion_9"] = df.loc[mis, "emotion"]
+    except Exception:
+        pass
 
     df["date"] = pd.to_datetime(df["date_str"], errors="coerce")
     for col in PARQUET_COLUMNS:

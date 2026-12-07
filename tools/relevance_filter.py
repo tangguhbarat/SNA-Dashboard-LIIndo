@@ -210,6 +210,17 @@ _RE_NON_BAZNAS_ZAKAT_ORG = re.compile(
     r'\b(?:lazismu|lazisnu|dompet\s+dhuafa|rumah\s+zakat|ybm\s+pln|dt\s+peduli|izi|inisiatif\s+zakat)\b',
     re.I,
 )
+_RE_ZAKAT_ADMIN = re.compile(
+    r'\b(?:muzakki|muzaki|mustahik|mustahiq|8\s+asnaf|delapan\s+asnaf|'
+    r'zakat\s+(?:fitrah|mal|maal|profesi|penghasilan|produktif|nasional)|'
+    r'pengelolaan\s+zakat|penyaluran\s+zakat)\b',
+    re.I,
+)
+_RE_LAZISMU = re.compile(r'\blazismu\b', re.I)
+_RE_LAZISNU = re.compile(r'\blazisnu\b', re.I)
+_RE_WS = re.compile(r'\s+')
+_RE_URL_MENTION_TAG = re.compile(r'https?://\S+|www\.\S+|[@#][\w\.-]+')
+
 _RE_RIVAL_TOPICS = {
     'Nahdlatul_Ulama': _RE_NU_TIER_A,
     'Muhammadiyah': _RE_MUH_TIER_A,
@@ -222,120 +233,133 @@ def _count_matches(pattern, text):
 
 
 def _strip_hashtags_mentions_urls(text):
-    t = re.sub(r'https?://\S+|www\.\S+', ' ', text)
-    t = re.sub(r'[@#][\w\.-]+', ' ', t)
-    return re.sub(r'\s+', ' ', t).strip()
+    return _RE_WS.sub(' ', _RE_URL_MENTION_TAG.sub(' ', text)).strip()
 
 
-def _detect_foreign_or_noise(text_norm, topic_hint):
+def _detect_foreign_or_noise(
+    text_norm,
+    topic_hint,
+    is_ascii=False,
+    has_nu_a=False,
+    has_muh_a=False,
+    has_baz_a=False,
+):
     """Mengecek bahasa asing, aksara asing, Sunda 'nu', homonim non-LII, dan spam."""
-    has_any_tier_a = bool(
-        _RE_NU_TIER_A.search(text_norm)
-        or _RE_MUH_TIER_A.search(text_norm)
-        or _RE_BAZNAS_TIER_A.search(text_norm)
-    )
-    id_count = _count_matches(_RE_ID_STOPWORDS, text_norm)
+    has_any_tier_a = has_nu_a or has_muh_a or has_baz_a
+    id_count = None
 
-    # 1. Aksara non-Latin (Thai, Tamil, Korea, Jepang, CJK, Cyrillic, Punjabi) & Vietnam
-    foreign_chars = len(_RE_FOREIGN_SCRIPT_NO_LATIN_MIX.findall(text_norm))
-    if foreign_chars >= 4 and not (has_any_tier_a and id_count >= 2):
-        return 'OUT_OF_CONTEXT_BAHASA_ASING', 'Teks didominasi aksara non-Indonesia'
-    if len(_RE_VIET_DIACRITICS.findall(text_norm)) >= 2 and not has_any_tier_a:
-        return 'OUT_OF_CONTEXT_BAHASA_ASING', 'Teks terdeteksi bahasa Vietnam'
+    def _get_id_count():
+        nonlocal id_count
+        if id_count is None:
+            id_count = _count_matches(_RE_ID_STOPWORDS, text_norm)
+        return id_count
 
-    # 2. Aksara Arab murni tanpa kata Indonesia / tanpa entitas LII
-    arabic_chars = len(_RE_ARABIC_CHARS.findall(text_norm))
-    if arabic_chars >= 15 and id_count == 0 and not has_any_tier_a:
-        return 'OUT_OF_CONTEXT_BAHASA_ASING', 'Teks murni berbahasa Arab tanpa konteks LII Indonesia'
+    if not is_ascii:
+        # 1. Aksara non-Latin (Thai, Tamil, Korea, Jepang, CJK, Cyrillic, Punjabi) & Vietnam
+        foreign_chars = len(_RE_FOREIGN_SCRIPT_NO_LATIN_MIX.findall(text_norm))
+        if foreign_chars >= 4 and not (has_any_tier_a and _get_id_count() >= 2):
+            return 'OUT_OF_CONTEXT_BAHASA_ASING', 'Teks didominasi aksara non-Indonesia'
+        if not has_any_tier_a and len(_RE_VIET_DIACRITICS.findall(text_norm)) >= 2:
+            return 'OUT_OF_CONTEXT_BAHASA_ASING', 'Teks terdeteksi bahasa Vietnam'
+
+        # 2. Aksara Arab murni tanpa kata Indonesia / tanpa entitas LII
+        if not has_any_tier_a and len(_RE_ARABIC_CHARS.findall(text_norm)) >= 15 and _get_id_count() == 0:
+            return 'OUT_OF_CONTEXT_BAHASA_ASING', 'Teks murni berbahasa Arab tanpa konteks LII Indonesia'
 
     # 3. Bahasa Eropa / Melayu pembajak kata 'nu' atau keyword lokal
     if not has_any_tier_a:
-        if _count_matches(_RE_ROMANIAN, text_norm) >= 1 and id_count <= 2:
+        idc = _get_id_count()
+        if idc <= 2 and _count_matches(_RE_ROMANIAN, text_norm) >= 1:
             return 'OUT_OF_CONTEXT_BAHASA_ASING', 'Teks terdeteksi bahasa Rumania (kata "nu")'
-        if _count_matches(_RE_DUTCH, text_norm) >= 2 and id_count <= 2:
+        if idc <= 2 and _count_matches(_RE_DUTCH, text_norm) >= 2:
             return 'OUT_OF_CONTEXT_BAHASA_ASING', 'Teks terdeteksi bahasa Belanda (kata "nu")'
-        if _count_matches(_RE_SWEDISH, text_norm) >= 1 and id_count <= 1:
+        if idc <= 1 and _count_matches(_RE_SWEDISH, text_norm) >= 1:
             return 'OUT_OF_CONTEXT_BAHASA_ASING', 'Teks terdeteksi bahasa Skandinavia (kata "nu")'
-        if _count_matches(_RE_PORTUGUESE_SPANISH, text_norm) >= 2 and id_count <= 1:
+        if idc <= 1 and _count_matches(_RE_PORTUGUESE_SPANISH, text_norm) >= 2:
             return 'OUT_OF_CONTEXT_BAHASA_ASING', 'Teks terdeteksi bahasa Portugis/Spanyol'
         if _RE_MALAY_GOV.search(text_norm) and not _RE_NU_ISLAM_CONTEXT.search(text_norm):
             return 'OUT_OF_CONTEXT_LUAR_NEGERI', 'Teks merujuk program/kerajaan Malaysia'
 
-    # 4. Dominasi bahasa Inggris tanpa entitas LII Indonesia
-    en_count = _count_matches(_RE_EN_STOPWORDS, text_norm)
-    if en_count >= 4 and id_count <= 1 and not has_any_tier_a:
-        return 'OUT_OF_CONTEXT_BAHASA_ASING', 'Teks berbahasa Inggris tanpa entitas eksplisit LII'
+        # 4. Dominasi bahasa Inggris tanpa entitas LII Indonesia
+        if idc <= 1 and _count_matches(_RE_EN_STOPWORDS, text_norm) >= 4:
+            return 'OUT_OF_CONTEXT_BAHASA_ASING', 'Teks berbahasa Inggris tanpa entitas eksplisit LII'
 
     # 5. Homonim NU / Muhammadiyah / Spam
-    if _RE_NU_HOMONYMS.search(text_norm) and not _RE_NU_TIER_A.search(text_norm):
+    if not has_nu_a and _RE_NU_HOMONYMS.search(text_norm):
         return 'OUT_OF_CONTEXT_HOMONIM_SPAM', 'Kecocokan homonim non-NU (game NU Carnival / universitas luar / mall NU Sentral / genre musik)'
 
-    if topic_hint == 'Muhammadiyah' and _RE_AISYAH_PERSON.search(text_norm) and not _RE_MUH_TIER_A.search(text_norm):
+    if topic_hint == 'Muhammadiyah' and not has_muh_a and _RE_AISYAH_PERSON.search(text_norm):
         return 'OUT_OF_CONTEXT_HOMONIM_SPAM', 'Pencarian fuzzy "Aisyiyah" nyasar ke nama "Aisyah"'
 
-    if _RE_OTHER_HOMONYMS.search(text_norm) and not has_any_tier_a:
+    if not has_any_tier_a and _RE_OTHER_HOMONYMS.search(text_norm):
         return 'OUT_OF_CONTEXT_HOMONIM_SPAM', 'Kecocokan homonim asing (IMM/AUM non-Muhammadiyah)'
 
     # 6. Sunda "nu" ("yang") — hanya bila TIDAK ada entitas Tier-A LII apa pun maupun konteks keislaman NU
-    if topic_hint == 'Nahdlatul_Ulama' and not has_any_tier_a:
-        alpha_chars = [ch for ch in text_norm if ch.isalpha()]
-        is_all_caps = len(alpha_chars) > 12 and text_norm == text_norm.upper()
+    if topic_hint == 'Nahdlatul_Ulama' and not has_any_tier_a and _RE_BARE_NU_ANY.search(text_norm):
+        alpha_cnt = sum(1 for ch in text_norm if ch.isalpha())
+        is_all_caps = alpha_cnt > 12 and text_norm == text_norm.upper()
         has_upper_nu_civic = bool(_RE_BARE_NU_UPPER.search(text_norm)) and not is_all_caps and bool(_RE_NU_ISLAM_CONTEXT.search(text_norm))
-        sunda_hits = _count_matches(_RE_SUNDA_MARKERS, text_norm)
-        if not has_upper_nu_civic and _RE_BARE_NU_ANY.search(text_norm) and (sunda_hits >= 2 or _RE_SUNDA_NU_GRAMMAR.search(text_norm)):
-            return 'OUT_OF_CONTEXT_SUNDA_BUKAN_NU', 'Kata "nu" merupakan bahasa Sunda ("yang"), bukan Nahdlatul Ulama'
+        if not has_upper_nu_civic:
+            sunda_hits = _count_matches(_RE_SUNDA_MARKERS, text_norm)
+            if sunda_hits >= 2 or _RE_SUNDA_NU_GRAMMAR.search(text_norm):
+                return 'OUT_OF_CONTEXT_SUNDA_BUKAN_NU', 'Kata "nu" merupakan bahasa Sunda ("yang"), bukan Nahdlatul Ulama'
 
     # 7. Spam iklan / judi / jualan / boilerplate (kecuali memang fatwa/sikap LII resmi)
     if _RE_NEWS_INDEX_NOISE.search(text_norm):
         return 'OUT_OF_CONTEXT_HOMONIM_SPAM', 'Halaman indeks / tag portal berita tanpa artikel relevan'
-    if _RE_SPAM_ADS.search(text_norm) and not (
-        _RE_NU_TIER_A.search(text_norm) or _RE_MUH_TIER_A.search(text_norm) or _RE_BAZNAS_TIER_A.search(text_norm)
-    ):
+    if not has_any_tier_a and _RE_SPAM_ADS.search(text_norm):
         return 'OUT_OF_CONTEXT_HOMONIM_SPAM', 'Iklan jualan, judol/slot, atau pesan sistem platform'
 
     # 8. Konten murni hashtag generik (#fyp #viral) tanpa isi teks
-    plain_words = _strip_hashtags_mentions_urls(text_norm).split()
-    if len(plain_words) < 3 and not has_any_tier_a and not _RE_NU_ISLAM_CONTEXT.search(text_norm):
-        return 'OUT_OF_CONTEXT_HOMONIM_SPAM', 'Konten terlalu pendek / hanya berisi hashtag generik'
+    if not has_any_tier_a:
+        plain_words = _strip_hashtags_mentions_urls(text_norm).split()
+        if len(plain_words) < 3 and not _RE_NU_ISLAM_CONTEXT.search(text_norm):
+            return 'OUT_OF_CONTEXT_HOMONIM_SPAM', 'Konten terlalu pendek / hanya berisi hashtag generik'
 
     return None, None
 
 
-def _has_nu_context(text_norm):
-    if _RE_NU_TIER_A.search(text_norm):
+def _has_nu_context(text_norm, has_nu_a=None):
+    if has_nu_a is None:
+        has_nu_a = bool(_RE_NU_TIER_A.search(text_norm))
+    if has_nu_a:
         return True
     if not _RE_BARE_NU_ANY.search(text_norm):
         return False
 
-    alpha_chars = [ch for ch in text_norm if ch.isalpha()]
-    is_all_caps = len(alpha_chars) > 12 and text_norm == text_norm.upper()
+    alpha_cnt = sum(1 for ch in text_norm if ch.isalpha())
+    is_all_caps = alpha_cnt > 12 and text_norm == text_norm.upper()
     has_upper_nu = bool(_RE_BARE_NU_UPPER.search(text_norm)) and not is_all_caps
     has_islam_civic = bool(_RE_NU_ISLAM_CONTEXT.search(text_norm))
     id_count = _count_matches(_RE_ID_STOPWORDS, text_norm)
 
     if has_upper_nu and (has_islam_civic or id_count >= 2):
         return True
-    if _RE_BARE_NU_ANY.search(text_norm) and has_islam_civic and id_count >= 1:
+    if has_islam_civic and id_count >= 1:
         return True
     return False
 
 
-def _has_muhammadiyah_context(text_norm):
-    if _RE_MUH_TIER_A.search(text_norm):
+def _has_muhammadiyah_context(text_norm, has_muh_a=None):
+    if has_muh_a is None:
+        has_muh_a = bool(_RE_MUH_TIER_A.search(text_norm))
+    if has_muh_a:
         return True
     if _RE_MUH_SHORT_ORGS.search(text_norm) and _RE_MUH_CONTEXT.search(text_norm):
         return True
     return False
 
 
-def _has_baznas_context(text_norm):
-    if _RE_BAZNAS_TIER_A.search(text_norm):
+def _has_baznas_context(text_norm, has_baz_a=None):
+    if has_baz_a is None:
+        has_baz_a = bool(_RE_BAZNAS_TIER_A.search(text_norm))
+    if has_baz_a:
         return True
     if _RE_UPZ.search(text_norm) and (_RE_ZAKAT_CORE.search(text_norm) or _RE_ID_STOPWORDS.search(text_norm)):
         return True
     # Konteks pengelolaan zakat/mustahik/muzakki hanya lolos ke BAZNAS jika tidak menyebut LAZ lain
     if _RE_ZAKAT_CORE.search(text_norm) and not _RE_NON_BAZNAS_ZAKAT_ORG.search(text_norm):
-        if re.search(r'\b(?:muzakki|muzaki|mustahik|mustahiq|8\s+asnaf|delapan\s+asnaf|zakat\s+(?:fitrah|mal|maal|profesi|penghasilan|produktif|nasional)|pengelolaan\s+zakat|penyaluran\s+zakat)\b', text_norm, re.I):
+        if _RE_ZAKAT_ADMIN.search(text_norm):
             return True
     return False
 
@@ -354,36 +378,97 @@ def classify_lii_relevance(raw_text, topic_hint, keyword='', platform=''):
     Returns:
         tuple: (is_relevant: bool, reason_code: str, detail: str, resolved_topic: str | None)
     """
-    text_norm = unicodedata.normalize('NFKD', str(raw_text or '')).strip()
-    text_norm = re.sub(r'\s+', ' ', text_norm)
+    raw_s = str(raw_text or '')
+    if not raw_s:
+        return False, 'TEKS_KOSONG', 'Konten teks kosong', None
+    is_ascii = raw_s.isascii()
+    text_norm = raw_s.strip() if is_ascii else unicodedata.normalize('NFKC', raw_s).strip()
+    text_norm = _RE_WS.sub(' ', text_norm)
     if not text_norm:
         return False, 'TEKS_KOSONG', 'Konten teks kosong', None
+    if not is_ascii:
+        is_ascii = text_norm.isascii()
+
+    # Fast-path ekivalen 100%: cek Tier-A milik topic_hint terlebih dahulu tanpa memindai 2 topik lain
+    if topic_hint == 'Nahdlatul_Ulama':
+        has_nu_a = bool(_RE_NU_TIER_A.search(text_norm))
+        if has_nu_a:
+            if not is_ascii and len(_RE_FOREIGN_SCRIPT_NO_LATIN_MIX.findall(text_norm)) >= 4 and _count_matches(_RE_ID_STOPWORDS, text_norm) < 2:
+                return False, 'OUT_OF_CONTEXT_BAHASA_ASING', 'Teks didominasi aksara non-Indonesia', None
+            if _RE_NEWS_INDEX_NOISE.search(text_norm):
+                return False, 'OUT_OF_CONTEXT_HOMONIM_SPAM', 'Halaman indeks / tag portal berita tanpa artikel relevan', None
+            return True, 'RELEVAN', '', 'Nahdlatul_Ulama'
+        has_muh_a = bool(_RE_MUH_TIER_A.search(text_norm))
+        has_baz_a = bool(_RE_BAZNAS_TIER_A.search(text_norm))
+    elif topic_hint == 'Muhammadiyah':
+        has_muh_a = bool(_RE_MUH_TIER_A.search(text_norm))
+        if has_muh_a:
+            if not is_ascii and len(_RE_FOREIGN_SCRIPT_NO_LATIN_MIX.findall(text_norm)) >= 4 and _count_matches(_RE_ID_STOPWORDS, text_norm) < 2:
+                return False, 'OUT_OF_CONTEXT_BAHASA_ASING', 'Teks didominasi aksara non-Indonesia', None
+            if _RE_NU_HOMONYMS.search(text_norm) and not _RE_NU_TIER_A.search(text_norm):
+                return False, 'OUT_OF_CONTEXT_HOMONIM_SPAM', 'Kecocokan homonim non-NU (game NU Carnival / universitas luar / mall NU Sentral / genre musik)', None
+            if _RE_NEWS_INDEX_NOISE.search(text_norm):
+                return False, 'OUT_OF_CONTEXT_HOMONIM_SPAM', 'Halaman indeks / tag portal berita tanpa artikel relevan', None
+            return True, 'RELEVAN', '', 'Muhammadiyah'
+        has_nu_a = bool(_RE_NU_TIER_A.search(text_norm))
+        has_baz_a = bool(_RE_BAZNAS_TIER_A.search(text_norm))
+    elif topic_hint == 'BAZNAS':
+        has_baz_a = bool(_RE_BAZNAS_TIER_A.search(text_norm))
+        if has_baz_a:
+            if not is_ascii and len(_RE_FOREIGN_SCRIPT_NO_LATIN_MIX.findall(text_norm)) >= 4 and _count_matches(_RE_ID_STOPWORDS, text_norm) < 2:
+                return False, 'OUT_OF_CONTEXT_BAHASA_ASING', 'Teks didominasi aksara non-Indonesia', None
+            if _RE_NU_HOMONYMS.search(text_norm) and not _RE_NU_TIER_A.search(text_norm):
+                return False, 'OUT_OF_CONTEXT_HOMONIM_SPAM', 'Kecocokan homonim non-NU (game NU Carnival / universitas luar / mall NU Sentral / genre musik)', None
+            if _RE_NEWS_INDEX_NOISE.search(text_norm):
+                return False, 'OUT_OF_CONTEXT_HOMONIM_SPAM', 'Halaman indeks / tag portal berita tanpa artikel relevan', None
+            return True, 'RELEVAN', '', 'BAZNAS'
+        has_nu_a = bool(_RE_NU_TIER_A.search(text_norm))
+        has_muh_a = bool(_RE_MUH_TIER_A.search(text_norm))
+    else:
+        has_nu_a = bool(_RE_NU_TIER_A.search(text_norm))
+        has_muh_a = bool(_RE_MUH_TIER_A.search(text_norm))
+        has_baz_a = bool(_RE_BAZNAS_TIER_A.search(text_norm))
 
     # 1. Deteksi bahasa asing, Sunda 'nu', homonim non-LII, dan spam
-    noise_code, noise_detail = _detect_foreign_or_noise(text_norm, topic_hint=topic_hint)
+    noise_code, noise_detail = _detect_foreign_or_noise(
+        text_norm,
+        topic_hint=topic_hint,
+        is_ascii=is_ascii,
+        has_nu_a=has_nu_a,
+        has_muh_a=has_muh_a,
+        has_baz_a=has_baz_a,
+    )
     if noise_code:
         return False, noise_code, noise_detail, None
 
     # 2. Cek validator pada topik asal baris
-    validator = _TOPIC_VALIDATORS.get(topic_hint)
-    if validator and validator(text_norm):
+    if topic_hint == 'Nahdlatul_Ulama' and _has_nu_context(text_norm, has_nu_a=has_nu_a):
+        return True, 'RELEVAN', '', topic_hint
+    if topic_hint == 'Muhammadiyah' and _has_muhammadiyah_context(text_norm, has_muh_a=has_muh_a):
+        return True, 'RELEVAN', '', topic_hint
+    if topic_hint == 'BAZNAS' and _has_baznas_context(text_norm, has_baz_a=has_baz_a):
         return True, 'RELEVAN', '', topic_hint
 
     # 3. Rekonsiliasi lintas-topik: misalnya "Selamat Milad Muhammadiyah" masuk lewat #nahdlatululama,
     #    atau "Lazismu Kedungbanteng" masuk lewat keyword BAZNAS.
-    matched_tier_a_topics = [
-        t_name for t_name, pat in _RE_RIVAL_TOPICS.items()
-        if pat.search(text_norm)
-    ]
+    matched_tier_a_topics = []
+    if has_nu_a:
+        matched_tier_a_topics.append('Nahdlatul_Ulama')
+    if has_muh_a:
+        matched_tier_a_topics.append('Muhammadiyah')
+    if has_baz_a:
+        matched_tier_a_topics.append('BAZNAS')
+
     if len(matched_tier_a_topics) == 1:
         reconciled = matched_tier_a_topics[0]
         return True, 'RELEVAN_REKONSILIASI_TOPIK', f'Topik teks eksplisit merujuk ke {reconciled}', reconciled
 
     # Tangkap kasus Lazismu / Lazisnu khusus
-    if re.search(r'\blazismu\b', text_norm, re.I) and not _RE_BAZNAS_TIER_A.search(text_norm):
-        return True, 'RELEVAN_REKONSILIASI_TOPIK', 'Teks eksplisit membahas LAZISMU (Muhammadiyah)', 'Muhammadiyah'
-    if re.search(r'\blazisnu\b', text_norm, re.I) and not _RE_BAZNAS_TIER_A.search(text_norm):
-        return True, 'RELEVAN_REKONSILIASI_TOPIK', 'Teks eksplisit membahas LAZISNU (Nahdlatul Ulama)', 'Nahdlatul_Ulama'
+    if not has_baz_a:
+        if _RE_LAZISMU.search(text_norm):
+            return True, 'RELEVAN_REKONSILIASI_TOPIK', 'Teks eksplisit membahas LAZISMU (Muhammadiyah)', 'Muhammadiyah'
+        if _RE_LAZISNU.search(text_norm):
+            return True, 'RELEVAN_REKONSILIASI_TOPIK', 'Teks eksplisit membahas LAZISNU (Nahdlatul Ulama)', 'Nahdlatul_Ulama'
 
     # 4. Tidak ada jangkar entitas maupun konteks LII di teks
     if topic_hint == 'Nahdlatul_Ulama':
@@ -394,3 +479,44 @@ def classify_lii_relevance(raw_text, topic_hint, keyword='', platform=''):
         detail = 'Tidak memuat entitas BAZNAS / pengelolaan zakat nasional'
 
     return False, 'OUT_OF_CONTEXT_TIDAK_RELEVAN', detail, None
+
+
+def filter_lii_dataframe(df):
+    """
+    Menyaring DataFrame korpus LII secara in-memory dan merekonsiliasi kolom `topic`
+    bila teks merujuk eksplisit ke lembaga LII lain.
+    """
+    if df is None or len(df) == 0:
+        return df
+
+    raw_col = df['raw_content'] if 'raw_content' in df.columns else df.get('cleaned_content')
+    if raw_col is None:
+        return df
+    clean_col = df['cleaned_content'] if 'cleaned_content' in df.columns else raw_col
+    texts = raw_col.where(raw_col.astype(str).str.len() > 0, clean_col).fillna('').astype(str).tolist()
+    topics = df['topic'].fillna('Nahdlatul_Ulama').astype(str).tolist() if 'topic' in df.columns else ['Nahdlatul_Ulama'] * len(df)
+
+    keep_mask = [False] * len(texts)
+    resolved_topics = list(topics)
+    topic_changed = False
+
+    for i, (txt, tp) in enumerate(zip(texts, topics)):
+        ok, _, _, res_t = classify_lii_relevance(txt, tp)
+        if ok:
+            keep_mask[i] = True
+            if res_t and res_t != tp:
+                resolved_topics[i] = res_t
+                topic_changed = True
+
+    if all(keep_mask):
+        if topic_changed and 'topic' in df.columns:
+            df = df.copy()
+            df['topic'] = resolved_topics
+        return df
+
+    import numpy as np
+    mask_arr = np.array(keep_mask, dtype=bool)
+    out = df.loc[mask_arr].copy()
+    if topic_changed and 'topic' in out.columns:
+        out['topic'] = [t for t, k in zip(resolved_topics, keep_mask) if k]
+    return out

@@ -8,6 +8,7 @@ Diterapkan SETELAH inferensi IndoBERT, mengoreksi label yang jelas salah.
 """
 
 import re
+import unicodedata
 
 # ============================================================
 # 1. KAMUS INDIKATOR NEGATIF KUAT
@@ -49,7 +50,7 @@ STRONG_NEGATIVE_PHRASES = [
     'poisoned', 'hospitalized',
     
     # Tuntutan & protes aksi
-    'hidup mahasiswa', 'turunkan harga', 'turun ke jalan', 'demo',
+    'hidup mahasiswa', 'turunkan harga', 'turun ke jalan', 'aksi demo', 'didemo', 'unjuk rasa',
     'tuntutan aksi', 'setop pemborosan', 'menggerus', 'menggeru',
     
     # Kekecewaan mendalam & penderitaan
@@ -194,8 +195,8 @@ STRONG_POSITIVE_PHRASES = [
     'tongseng ayam', 'nasi goreng', 'ayam goreng', 'makan siang enak',
     'menu mbg hari ini', 'enak banget', 'mantap', 'lezat', 'nikmat', 'yummy',
     
-    # Hiburan viral & keseruan (konservatif: hanya frasa yang jelas gembira)
-    'kocak', 'lucu', 'ngakak', 'lawak', 'gemes',
+    # Hiburan viral & keseruan (konservatif: hanya frasa yang jelas gembira, tanpa 'kocak'/'lawak' yang rawan sindiran)
+    'lucu', 'ngakak', 'gemes',
     'buru-buru habisin', 'foto sama wapres', 'foto sama presiden',
     
     # Doa & apresiasi program prioritas
@@ -342,9 +343,15 @@ def _has_profanity(text_lower):
     return bool(words & PROFANITY)
 
 def _has_strong_negative(text_lower):
-    # Masking nama institusi resmi agar tidak memicu false positive korupsi
+    # Masking nama institusi resmi & idiom positif/netral agar tidak memicu false negative
     clean_text = text_lower.replace('komisi pemberantasan korupsi', 'kpk_institusi')
     clean_text = clean_text.replace('pencegahan korupsi', 'anti_korupsi_positif')
+    clean_text = clean_text.replace('antikorupsi', 'anti_korupsi_positif')
+    clean_text = clean_text.replace('anti korupsi', 'anti_korupsi_positif')
+    clean_text = re.sub(r'\bmencuri\s+(?:perhatian|hati|simpati|atensi|start|momen)\b', 'menarik_atensi', clean_text)
+    clean_text = re.sub(r'\b(?:tidak|tak|gak|ga|nggak|enggak|tiada|bukan)\s+(?:akan\s+|pernah\s+)?sia[\s-]*sia\b', 'bermanfaat_positif', clean_text)
+    if re.search(r'\b(?:ulama\s+besar|wafat\s+di\s+[a-z]+\s+pada\s+\d{3,4}|biografi|mengenang\s+keteladanan)\b', clean_text):
+        clean_text = clean_text.replace('innalillahi', 'doa_wafat_sejarah')
     for phrase in STRONG_NEGATIVE_PHRASES:
         if phrase in clean_text:
             return True, phrase
@@ -379,7 +386,8 @@ def correct_sentiment(text, current_sentiment, current_score=0.0):
     """
     if not text or not isinstance(text, str) or len(text.strip()) < 3:
         return current_sentiment, _sent_to_label(current_sentiment), current_score, ''
-    
+
+    text = unicodedata.normalize('NFKC', text)
     text_lower = text.lower().strip()
     text_lower = re.sub(r'([a-zA-Z]+)[²2]', r'\1-\1', text_lower)
     raw_text = text.strip()
@@ -403,6 +411,55 @@ def correct_sentiment(text, current_sentiment, current_score=0.0):
         return 'Netral', 1, 0.0, 'info_faktual_netral'
     if is_charity_relief and not re.search(r'\b(?:korupsi|suap|tilep|fiktif|bohong|penipuan|bobrok|gagal)\b', text_lower):
         return 'Positif', 2, 0.72, 'aksi_filantropi_kemanusiaan'
+
+    # 0a-LII. CEK PANDUAN EDUKASI ZAKAT / IBADAH, BIOGRAFI ULAMA SEJARAH, & REFLEKSI BIJAK KELEMBAGAAN
+    text_masked_lii = text_lower.replace('marah labid', 'kitab_tafsir_klasik')
+    has_lii_conflict_or_scandal = bool(
+        re.search(
+            r'\b(?:korupsi|korup|suap|riswah|politik\s+uang|skandal|pungli|penyelewengan|tilep|fiktif|'
+            r'ricuh|kisruh|konflik|pecah|polemik|tolak|menolak|penolakan|kritik|protes|boikot|bubarkan|bubar|'
+            r'desak\s+mundur|didesak\s+mundur|mundur|miras|resah|keresahan|bobrok|munafik|gagal|isin|malu|memalukan|'
+            r'kecewa|marah|geram|sesat|gadungan|fitnah|curang|maling|politisasi|pencitraan)\b',
+            text_masked_lii,
+        )
+    )
+    if not has_disaster_casualty and not _has_profanity(text_lower):
+        # Refleksi kelembagaan tentang demokrasi/Pancasila atau dakwah ketenangan batin (bukan skandal ormas)
+        is_civic_or_dakwah_reflection = bool(
+            re.search(
+                r'demokrasi\s+seharusnya\s+tidak\s+berhenti\s+pada\s+soal\s+memilih\s+pemimpin.*?\bberjalan\s+dengan\s+bijaksana\b|'
+                r'kondisi\s+seperti\s+itu\s+terkadang\s+tidak\s+perlu\s+ditanggapi(?:\s+berlebihan)?.*?\bislam\s+mengajarkan\s+untuk\s+memulihkan\b',
+                text_masked_lii,
+            )
+        )
+        if is_civic_or_dakwah_reflection:
+            return 'Netral', 1, 0.0, 'refleksi_edukatif_netral'
+
+    if not has_lii_conflict_or_scandal and not has_disaster_casualty and not _has_profanity(text_lower):
+        is_zakat_guide = bool(
+            re.search(
+                r'\b(?:panduan\s+zakat|zakat\s+fitrah,\s*fidyah,\s*dan\s+kafarat|ketahui\s+besaran\s+dan\s+maknanya|'
+                r'besaran\s+zakat\s+fitrah|nisab\s+zakat|cara\s+(?:hitung|menghitung|bayar|membayar)\s+zakat|'
+                r'niat\s+zakat\s+fitrah|syarat\s+wajib\s+zakat|menunaikan\s+kewajiban\s+zakat)\b',
+                text_masked_lii,
+            )
+        )
+        if is_zakat_guide:
+            return 'Netral', 1, 0.0, 'edukasi_zakat_netral'
+
+        is_breaking_obituary = bool(
+            re.search(r'\b(?:innalillahi|berduka\s+cita|turut\s+berduka|belasungkawa|tutup\s+usia\s+hari\s+ini|meninggal\s+dunia\s+hari\s+ini)\b', text_masked_lii)
+        )
+        is_ulama_biography = (not is_breaking_obituary) and bool(
+            re.search(
+                r'\b(?:ulama\s+besar\s+asal|mahaguru\s+ulama|wafat\s+di\s+[a-z]+\s+pada\s+\d{3,4}|'
+                r'(?:ulama\s+besar|tokoh\s+besar|pendiri\s+(?:nu|nahdlatul\s+ulama|muhammadiyah|aisyiyah))[^.!?\n]{0,120}\b(?:lahir|wafat|karya|pemikiran)\b|'
+                r'(?:biografi|jejak\s+keteladanan|kisah\s+keteladanan)\s+(?:ulama|kiai|kyai|syekh|kh\.?))\b',
+                text_masked_lii,
+            )
+        )
+        if is_ulama_biography:
+            return 'Positif', 2, 0.78, 'biografi_keteladanan_ulama'
 
     # 0b. CEK KONTEN DOMESTIK / MEME NON-KEBIJAKAN
     # Konten #parenting atau mainan anak → netralkan jika tidak mengandung umpatan
@@ -622,7 +679,7 @@ ANGER_TEXT_PATTERNS = [
     'ngentot', 'entot', 'cuks', 'cuk', 'cok', 'maksa', 'memaksa', 'pemaksaan',
     'peler', 'jembut', 'lonte', 'ngewe', 'arogan', 'otoriter',
     'stop mbg', 'bubarin', 'bubarkan', 'hentikan program', 'turunkan harga',
-    'hidup mahasiswa', 'demo', 'tuntutan', 'pemborosan', 'korupsi', 'koruptor',
+    'hidup mahasiswa', 'aksi demo', 'didemo', 'unjuk rasa', 'tuntutan', 'pemborosan', 'korupsi', 'koruptor',
     'pencurian', 'bancakan', 'maling', 'mana gas mana gas', 'self centered',
     'narcissistic', 'halu', 'ngayal', 'pura buta', 'pura tuli', 'marah', 'kesal',
     'geram', 'murka', 'benci', 'muak', 'ngamuk',
@@ -690,91 +747,76 @@ def classify_emotion(text, sentiment_name='Netral', emojis=None):
 # ==============================================================================
 def align_emotion_valence_9class(text, predicted_sentiment, raw_emotion):
     """
-    Hybrid Rule-Neural Post-Processing (Penyelarasan Valensi Sentimen-Emosi):
-    Menyelaraskan prediksi emosi 9-kelas IndoBERT dengan valensi sentimen akhir
-    untuk menangani edge-cases seperti sarkasme (tawa getir), satir, dan doa buruk.
-    
-    Taksonomi 9 Emosi:
-    - Positif: Joy, Trust, Anticipation
-    - Negatif: Anger, Sadness, Disgust, Fear
-    - Netral / Ambivalen: Surprise, Neutral
+    Hybrid Rule-Neural Post-Processing (Penyelarasan Valensi Sentimen-Emosi 3-Arah Ketat):
+    Menjamin 100% konsistensi valensi antara sentimen akhir dan taksonomi 9 emosi Plutchik:
+    - Positif -> {'Trust', 'Joy', 'Anticipation'}
+    - Negatif -> {'Anger', 'Disgust', 'Fear', 'Sadness'}
+    - Netral  -> {'Neutral', 'Anticipation', 'Surprise'}
     """
     sent = str(predicted_sentiment or '').strip()
     raw_emo = str(raw_emotion or '').strip()
-    text_l = str(text or '').lower()
+    text_l = unicodedata.normalize('NFKC', str(text or '')).lower()
     text_l = re.sub(r'([a-zA-Z]+)[²2]', r'\1-\1', text_l)
-    
-    # 1. Valensi Negatif
+
+    # 1. Valensi Negatif -> Wajib di {'Anger', 'Disgust', 'Fear', 'Sadness'}
     if sent == 'Negatif':
-        # Cek leksikon amarah mutlak (ngegas, stop mbg, umpatan, ga becus)
-        if any(w in text_l for w in ANGER_TEXT_PATTERNS) or any(w in text_l for w in ['ga becus', 'gak becus', 'tidak becus', 'bgn ga becus']):
-            return 'Anger'
-            
-        # Cek sensori jijik / mual / makanan basi / bau asam -> Disgust
-        if any(w in text_l for w in DISGUST_TEXT_PATTERNS):
+        # Jika model emosi 9-kelas sudah memilih salah satu dari 4 emosi negatif, pertahankan kecuali ada umpatan keras
+        if raw_emo in ('Anger', 'Disgust', 'Fear', 'Sadness'):
+            if raw_emo != 'Anger' and _has_profanity(text_l):
+                return 'Anger'
+            return raw_emo
+
+        # Mapping bagi baris Negatif yang emosinya masih Neutral / Surprise / Joy / Trust / Anticipation
+        if (
+            any(w in text_l for w in DISGUST_TEXT_PATTERNS)
+            or any(w in text_l for w in ('korupsi', 'koruptor', 'suap', 'riswah', 'politik uang', 'pungli', 'penyelewengan', 'munafik', 'bobrok', 'memalukan', 'gadungan', 'skandal'))
+        ):
             return 'Disgust'
-
-        # Cek bahaya keracunan / racun -> Fear
-        if any(w in text_l for w in FEAR_TEXT_PATTERNS) or any(w in text_l for w in ['keracunan', 'racun', 'mematikan', 'bahaya']):
+        if (
+            any(w in text_l for w in FEAR_TEXT_PATTERNS)
+            or any(w in text_l for w in ('ancaman', 'mengancam', 'rawan', 'resah', 'keresahan', 'miras', 'darurat', 'bahaya'))
+        ):
             return 'Fear'
-            
-        # Cek headline sensasional / penutupan mendadak / kehebohan tak terduga -> Surprise
-        if any(w in text_l for w in ['bikin heboh', 'ditutup permanen', 'apakah program mbg berhenti', 'tak terduga', 'geger', 'bingkai foto']):
-            return 'Surprise'
-            
-        # Koreksi Sarkasme: Joy yang bersentimen Negatif
-        if raw_emo == 'Joy':
-            if any(w in text_l for w in DISGUST_TEXT_PATTERNS):
-                return 'Disgust'
-            if any(w in text_l for w in FEAR_TEXT_PATTERNS) or any(w in text_l for w in ['keracunan', 'racun', 'mematikan', 'bahaya']):
-                return 'Fear'
-            return 'Anger'
-            
-        # Koreksi Trust / Anticipation yang bersentimen Negatif (doa buruk / sindiran)
-        if raw_emo in ['Trust', 'Anticipation']:
-            return 'Anger'
-            
-        return raw_emo
-        
-    # 2. Valensi Positif
-    elif sent == 'Positif':
-        positive_affirm_words = [
-            'berguna', 'keren', 'mantap', 'hebat', 'terbantu', 'membantu', 'sehat', 'nutrisi',
-            'senang', 'alhamdulillah', 'syukur', 'sukses', 'berkah', 'berfaedah', 'banget', 'woi',
-            'mencerdaskan', 'cerdas', 'bagus', 'bermanfaat', 'berkualitas', 'solutif', 'terbaik',
-            'manfaat', 'mencerdaskan bangsa'
-        ]
-        if raw_emo in ['Anger', 'Disgust', 'Sadness', 'Fear'] or (raw_emo == 'Neutral' and any(w in text_l for w in positive_affirm_words)):
-            if any(re.search(pat, text_l) for pat in PRO_POLICY_DEFENSE_PATTERNS) or any(w in text_l for w in ['dukung', 'percaya', 'kawal', 'yakin', 'amanah', 'hebat', 'harapan', 'terima kasih', 'bantuan', 'baik', 'berguna', 'manfaat', 'mencerdaskan', 'cerdas', 'keteladanan', 'pesan etik', 'etika', 'tawadhu', 'kezuhudan', 'pesantren', 'gus dur', 'ulama', 'keakraban', 'menyejukkan', 'adem']):
-                return 'Trust'
-            if any(w in text_l for w in ['mirip', 'wow', 'elit', 'keren', 'gila', 'mantap', 'banget', 'senang', 'bagus']):
-                return 'Joy'
-            return 'Trust' if any(w in text_l for w in ['mencerdaskan', 'cerdas', 'edukasi', 'belajar']) else 'Joy'
-        return raw_emo
-        
-    # 3. Valensi Netral / Faktual
-    if sent == 'Netral':
-        # Deteksi emosi Anticipation pada teks aspirasi, desakan pengawasan, dan klausul pencegahan risiko ("agar tidak...")
-        preventative_words = ['agar tidak', 'agar tak', 'supaya tidak', 'jangan sampai', 'diperketat', 'pengawasan', 'antisipasi', 'mitigasi', 'harapan', 'diharapkan', 'tolong', 'mohon', 'minta', 'ke depan']
-        if any(w in text_l for w in preventative_words):
+        if (
+            any(w in text_l for w in SADNESS_TEXT_PATTERNS)
+            or any(w in text_l for w in ('wafat', 'berduka', 'prihatin', 'memprihatinkan', 'disayangkan', 'sayang sekali', 'malu', 'isin'))
+        ):
+            return 'Sadness'
+        return 'Anger'
+
+    # 2. Valensi Positif -> Wajib di {'Trust', 'Joy', 'Anticipation'}
+    if sent == 'Positif':
+        if raw_emo in ('Trust', 'Joy', 'Anticipation'):
+            return raw_emo
+
+        if any(w in text_l for w in (
+            'semoga', 'harapan', 'berharap', 'rencana', 'target', 'program', 'beasiswa',
+            'pendaftaran', 'dibuka', 'persiapan', 'menuju', 'ke depan', 'kedepan',
+            'masa depan', 'jelang', 'menjelang', 'agenda', 'strategi', 'inovasi',
+        )):
             return 'Anticipation'
+        if any(w in text_l for w in (
+            'alhamdulillah', 'syukur', 'bersyukur', 'selamat', 'milad', 'harlah',
+            'senang', 'bahagia', 'gembira', 'bangga', 'kebanggaan', 'meriah',
+            'antusias', 'cinta', 'berkah', 'ramadan', 'ramadhan', 'idul fitri', 'lebaran',
+            'mantap', 'keren', 'luar biasa',
+        )):
+            return 'Joy'
+        return 'Trust'
 
-    # Koreksi false-positive Joy jika teks memuat indikasi bahaya, keracunan, penipuan, atau kritik
-    if raw_emo == 'Joy':
-        if any(w in text_l for w in ['keracunan', 'racun', 'korban', 'diare', 'mati', 'ga becus', 'gak becus', 'tidak becus', 'basi', 'busuk', 'bancakan', 'korupsi', 'sia-sia']):
-            return 'Fear' if any(w in text_l for w in ['keracunan', 'racun', 'diare']) else 'Anger'
-
-        is_official = any(re.search(pat, text_l) for pat in [
-            r'(?:presiden\s+prabowo(?:\s+subianto)?|pemerintah|badan\s+gizi\s+nasional|bgn)\s+(?:menegaskan|memberi\s+arahan|menginstruksikan|konsolidasi)',
-            r'(?:bimbingan\s+teknis|bimtek|penjamah\s+makanan)'
-        ])
-        is_child_branding = any(w in text_l for w in ['lagu anak', 'jingle', 'ceria', 'lucu', 'menanti mobil', 'suka sayur'])
-        if is_official and not is_child_branding:
-            return 'Neutral'
-            
-    # Deteksi headline sensasional / kehebohan tak terduga -> Surprise
-    if any(w in text_l for w in ['bikin heboh', 'ditutup permanen', 'apakah program mbg berhenti', 'tak terduga', 'bingkai foto']):
+    # 3. Valensi Netral -> Wajib di {'Neutral', 'Anticipation', 'Surprise'}
+    preventative_or_forward = (
+        'agar tidak', 'agar tak', 'supaya tidak', 'jangan sampai', 'diperketat',
+        'pengawasan', 'antisipasi', 'mitigasi', 'harapan', 'diharapkan',
+        'tolong', 'mohon', 'ke depan', 'kedepan', 'rencana', 'jadwal',
+        'menjelang', 'jelang', 'persiapan', 'pendaftaran', 'seleksi',
+        'calon', 'kandidat', 'bursa', 'agenda', 'target',
+    )
+    if raw_emo in ('Anticipation', 'Surprise'):
+        return raw_emo
+    if any(w in text_l for w in preventative_or_forward):
+        return 'Anticipation'
+    if any(w in text_l for w in ('bikin heboh', 'heboh', 'ditutup permanen', 'tak terduga', 'bikin geger', 'geger', 'mengejutkan', 'terkejut', 'kaget', 'mendadak')):
         return 'Surprise'
-        
-    return raw_emo
+    return 'Neutral'
 

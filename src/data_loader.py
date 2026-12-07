@@ -1,6 +1,7 @@
 import os
 import re
 import glob
+import unicodedata
 import pandas as pd
 # pyrefly: ignore[missing-import]
 import numpy as np
@@ -179,7 +180,11 @@ def _apply_fast_lii_sentiment_guardrail(df: pd.DataFrame) -> None:
         return
 
     raw_s = df.loc[is_neg, 'raw_content'] if 'raw_content' in df.columns else df.loc[is_neg, 'cleaned_content']
-    t_neg = raw_s.fillna(df.loc[is_neg, 'cleaned_content']).fillna('').astype(str).str.lower()
+    norm_list = [
+        (s if s.isascii() else unicodedata.normalize('NFKC', s)).lower().replace('marah labid', 'kitab_tafsir_klasik')
+        for s in raw_s.fillna(df.loc[is_neg, 'cleaned_content']).fillna('').astype(str).tolist()
+    ]
+    t_neg = pd.Series(norm_list, index=df.index[is_neg], dtype='object')
 
     is_bereavement = t_neg.str.contains(
         r'\b(?:innalillahi|berduka\s+cita|turut\s+berduka|belasungkawa)\b',
@@ -187,12 +192,13 @@ def _apply_fast_lii_sentiment_guardrail(df: pd.DataFrame) -> None:
     )
     has_severe_bad = t_neg.str.contains(
         r'\b(?:ajg|anjg|anjing|bangsat|bajingan|brengsek|tolol|bodoh|goblok|goblog|idiot|bego|dungu|keparat|kampret|jancok|jancuk|asu|bgst|biadab|bedebah|sialan|'
-        r'korupsi|korup|suap|riswah|skandal|ricuh|kisruh|tolak|menolak|penolakan|bubar|bubarkan|bobrok|munafik|menipu|ditipu|penipuan|gagal|hancur|ancur|fitnah|curang|maling|'
-        r'keracunan|rusak|buruk|ngamuk|boikot|kacau|zalim|dzalim|cacat|penyelewengan)\b',
+        r'korupsi|korup|suap|riswah|politik\s+uang|skandal|ricuh|kisruh|tolak|menolak|penolakan|bubar|bubarkan|bobrok|munafik|menipu|ditipu|penipuan|gagal|hancur|ancur|fitnah|curang|maling|'
+        r'keracunan|rusak|buruk|ngamuk|boikot|kacau|zalim|dzalim|cacat|penyelewengan|pungli|miras|desak\s+mundur|didesak\s+mundur)\b',
         regex=True, na=False
     )
     has_bad = has_severe_bad | t_neg.str.contains(
-        r'\b(?:kritik|protes|marah|geram|kecewa|sedih|sesat|konflik|pecah|polemik|pencitraan|politisasi|mengancam|ancaman|berbahaya|rugi|merugikan|sengsara|menderita|menyesal|parah)\b',
+        r'\b(?:kritik|protes|marah|geram|kecewa|sedih|sesat|konflik|pecah|polemik|pencitraan|politisasi|mengancam|ancaman|berbahaya|rugi|merugikan|sengsara|menderita|menyesal|parah|resah|keresahan|isin|malu|memalukan|'
+        r'intimidasi|kekerasan|pemalsuan|palsu|memanas|mencatut|catut|ternak|ternaknya|sadis|pembunuhan|pembunuh4n|membunuh|durjana|kehilangan\s+adab|nyesek|gugur|ledakan|bom)\b',
         regex=True, na=False
     )
 
@@ -212,7 +218,7 @@ def _apply_fast_lii_sentiment_guardrail(df: pd.DataFrame) -> None:
     has_hard_scandal_or_irony = t_neg.str.contains(
         r'\b(?:ajg|anjg|anjing|bangsat|bajingan|brengsek|tolol|bodoh|goblok|goblog|idiot|bego|dungu|keparat|kampret|jancok|jancuk|asu|bgst|biadab|bedebah|sialan|'
         r'ironi\s+nu|kian\s+jauh\s+dari\s+cerminan|politik\s+uang|dugaan\s+suap|korupsi|korup|suap|riswah|skandal|usut\s+tuntas|pungli|penyelewengan|'
-        r'saling\s+dorong|berlangsung\s+ricuh|tolak\s+hasil|bubar|bubarkan|bobrok|munafik|pengkhianat|sesat|fitnah|curang|maling|gadungan)\b',
+        r'saling\s+dorong|berlangsung\s+ricuh|tolak\s+hasil|bubar|bubarkan|bobrok|munafik|pengkhianat|sesat|fitnah|curang|maling|gadungan|miras|didesak\s+mundur|desak\s+mundur)\b',
         regex=True, na=False
     )
     ulama_ethic_or_harmony = (~is_bereavement) & (~has_hard_scandal_or_irony) & t_neg.str.contains(
@@ -222,10 +228,28 @@ def _apply_fast_lii_sentiment_guardrail(df: pd.DataFrame) -> None:
         r'penuh\s+ketawadhuan|bentuk\s+tawadhu)\b',
         regex=True, na=False
     )
+    ulama_biography = (~is_bereavement) & (~has_bad) & (~has_hard_scandal_or_irony) & t_neg.str.contains(
+        r'\b(?:ulama\s+besar\s+asal|mahaguru\s+ulama|wafat\s+di\s+[a-z]+\s+pada\s+\d{3,4}|'
+        r'(?:ulama\s+besar|tokoh\s+besar|pendiri\s+(?:nu|nahdlatul\s+ulama|muhammadiyah|aisyiyah))[^.!?\n]{0,120}\b(?:lahir|wafat|karya|pemikiran)\b|'
+        r'(?:biografi|jejak\s+keteladanan|kisah\s+keteladanan)\s+(?:ulama|kiai|kyai|syekh|kh\.?))\b',
+        regex=True, na=False
+    )
+    zakat_guide = (~has_bad) & (~has_hard_scandal_or_irony) & t_neg.str.contains(
+        r'\b(?:panduan\s+zakat|zakat\s+fitrah,\s*fidyah,\s*dan\s+kafarat|ketahui\s+besaran\s+dan\s+maknanya|'
+        r'besaran\s+zakat\s+fitrah|nisab\s+zakat|cara\s+(?:hitung|menghitung|bayar|membayar)\s+zakat|'
+        r'niat\s+zakat\s+fitrah|syarat\s+wajib\s+zakat|menunaikan\s+kewajiban\s+zakat)\b',
+        regex=True, na=False
+    )
+    civic_or_dakwah_reflection = (~is_bereavement) & t_neg.str.contains(
+        r'demokrasi\s+seharusnya\s+tidak\s+berhenti\s+pada\s+soal\s+memilih\s+pemimpin.*?\bberjalan\s+dengan\s+bijaksana\b|'
+        r'kondisi\s+seperti\s+itu\s+terkadang\s+tidak\s+perlu\s+ditanggapi(?:\s+berlebihan)?.*?\bislam\s+mengajarkan\s+untuk\s+memulihkan\b',
+        regex=True, na=False
+    )
 
-    flip_pos_mask = ((~has_severe_bad) & (prayer_or_warm | charity_or_praise)) | ulama_ethic_or_harmony
-    flip_net_mask = (~has_bad) & (~flip_pos_mask) & t_neg.str.contains(
-        r'\bsalah\s+(?:satu(?:nya)?|seorang)\b', regex=True, na=False
+    flip_pos_mask = ((~has_severe_bad) & (prayer_or_warm | charity_or_praise)) | ulama_ethic_or_harmony | ulama_biography
+    flip_net_mask = (~flip_pos_mask) & (
+        ((~has_bad) & (t_neg.str.contains(r'\bsalah\s+(?:satu(?:nya)?|seorang)\b', regex=True, na=False) | zakat_guide))
+        | civic_or_dakwah_reflection
     )
 
     pos_idx = t_neg.index[flip_pos_mask]
@@ -402,11 +426,28 @@ def _load_main_data_cached(cache_key: str):
 
     df['topic'] = _normalize_topic_series(df)
 
+    # Guardrail Relevansi LII saat Load: menyaring baris nyasar non-LII & rekonsiliasi topik
+    try:
+        from tools.relevance_filter import filter_lii_dataframe
+        df = filter_lii_dataframe(df)
+        if len(df) == 0:
+            return _empty_schema_df()
+    except Exception:
+        pass
+
     for col in ['likes', 'comments', 'shares', 'reposts', 'views', 'total_engagement', 'reach']:
         if col in df.columns:
             df[col] = pd.to_numeric(df[col], errors='coerce').fillna(0).clip(lower=0, upper=500_000).astype('int32')
         else:
             df[col] = 0
+
+    # Sanitasi artefak parsing ID post (misal 15-digit FB ID terpotong di 500_000 pada post ber-like sangat kecil)
+    bad_comm = (df['likes'] < 1000) & (df['comments'] >= 50_000)
+    if bad_comm.any():
+        df.loc[bad_comm, 'comments'] = 0
+    bad_sh = (df['likes'] < 1000) & (df['shares'] >= 50_000)
+    if bad_sh.any():
+        df.loc[bad_sh, 'shares'] = 0
 
     df['total_engagement'] = (df['likes'] + df['comments'] + df['shares'] + df['reposts']).astype('int32')
     df['reach'] = (df['views'] + (df['likes'] * 3) + (df['comments'] * 5) + (df['shares'] * 10) + (df['reposts'] * 10)).astype('int32')
@@ -472,7 +513,10 @@ def _load_main_data_cached(cache_key: str):
                 pass
 
     if 'emotion' in df.columns and 'sentiment_name' in df.columns:
-        mismatched = (df['sentiment_name'] == 'Negatif') & (df['emotion'].isin(['Joy', 'Trust', 'Anticipation']))
+        neg_mis = (df['sentiment_name'] == 'Negatif') & (~df['emotion'].isin(['Anger', 'Disgust', 'Fear', 'Sadness']))
+        pos_mis = (df['sentiment_name'] == 'Positif') & (~df['emotion'].isin(['Trust', 'Joy', 'Anticipation']))
+        net_mis = (df['sentiment_name'] == 'Netral') & (~df['emotion'].isin(['Neutral', 'Anticipation', 'Surprise']))
+        mismatched = neg_mis | pos_mis | net_mis
         if mismatched.any():
             try:
                 from src.sentiment_corrector import align_emotion_valence_9class
@@ -587,10 +631,10 @@ def load_main_data():
     _sync_live_data_if_newer()
     for p in [PARQUET_PATH, CSV_PATH, MASTER_PARQUET, MASTER_CSV]:
         if os.path.exists(p):
-            return _load_main_data_cached(f"v7:{p}:{os.path.getmtime(p)}")
+            return _load_main_data_cached(f"v8:{p}:{os.path.getmtime(p)}")
     csv_files = sorted(glob.glob(os.path.join(SCRAPE_DIR, 'scraped_*_Only.csv')))
     sig = "|".join(f"{os.path.basename(f)}:{os.path.getmtime(f)}" for f in csv_files)
-    return _load_main_data_cached(f"v7:scrape:{sig}")
+    return _load_main_data_cached(f"v8:scrape:{sig}")
 
 
 def filter_dataset(df, selected_topic='Semua', selected_platform='Semua', start_date=None, end_date=None):
