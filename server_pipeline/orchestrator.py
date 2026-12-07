@@ -129,6 +129,14 @@ def _run_scraper_script(script_name: str, extra_args: list, env_overrides: dict,
     env["PYTHONUNBUFFERED"] = "1"
 
     cmd = [sys.executable, script_path] + list(extra_args)
+    if (
+        os.name != "nt"
+        and any(k in script_name for k in ("twitter", "facebook", "instagram", "threads", "tiktok"))
+        and not env.get("DISPLAY")
+    ):
+        xvfb_bin = shutil.which("xvfb-run")
+        if xvfb_bin:
+            cmd = [xvfb_bin, "-a", "--server-args=-screen 0 1920x1080x24"] + cmd
     print(f"\n[SCRAPER START] {' '.join([script_name] + extra_args)} (timeout={timeout_sec}s)", flush=True)
     t0 = time.time()
     proc = None

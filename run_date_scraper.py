@@ -16,6 +16,7 @@ import sys
 import glob
 import json
 import time
+import shutil
 import signal
 import sqlite3
 import argparse
@@ -443,13 +444,36 @@ def _run_one_platform(plat_key: str, since_d: date, until_d: date, args) -> bool
         env["PROJECT_MODE"] = "LII"
     if args.target:
         env["TARGET_RESULTS"] = str(args.target)
+        env["IG_MAX_PRIMARY"] = str(args.target)
+        env["IG_MAX_PER_TOPIC"] = str(args.target)
+        env["THREADS_MAX_PRIMARY"] = str(args.target)
+        env["THREADS_MAX_PER_TOPIC"] = str(args.target)
+    elif os.name != "nt":
+        # Kuota seimbang di server agar seluruh topik & keyword kebagian jatah merata dalam timeout
+        env.setdefault("TARGET_RESULTS", "300")
+        env.setdefault("IG_MAX_PRIMARY", "350")
+        env.setdefault("IG_MAX_SECONDARY", "120")
+        env.setdefault("IG_MAX_PER_TOPIC", "350")
+        env.setdefault("THREADS_MAX_PRIMARY", "350")
+        env.setdefault("THREADS_MAX_SECONDARY", "120")
+        env.setdefault("THREADS_MAX_PER_TOPIC", "350")
     if args.headless is True or (args.headless is None and os.name != "nt"):
         env["HEADLESS"] = "1"
     elif args.headless is False:
         env.pop("HEADLESS", None)
 
     cmd = [sys.executable, "-u", script_path] + cli_args
-    print(f"\n[START {plat_name.upper()}] {since_d} s.d. {until_d} | cmd: {' '.join([script_name] + cli_args)}", flush=True)
+    xvfb_tag = ""
+    if (
+        os.name != "nt"
+        and plat_key in ("twitter", "facebook", "instagram", "threads", "tiktok")
+        and not env.get("DISPLAY")
+    ):
+        xvfb_bin = shutil.which("xvfb-run")
+        if xvfb_bin:
+            cmd = [xvfb_bin, "-a", "--server-args=-screen 0 1920x1080x24"] + cmd
+            xvfb_tag = " [xvfb-run]"
+    print(f"\n[START {plat_name.upper()}{xvfb_tag}] {since_d} s.d. {until_d} | cmd: {' '.join([script_name] + cli_args)}", flush=True)
     t0 = time.time()
     proc = None
     try:
