@@ -68,6 +68,7 @@ PLATFORM_GROUPS = {
     "all": ["news", "twitter", "facebook", "youtube", "instagram", "threads", "tiktok"],
     "fast": ["news", "twitter", "facebook"],
     "slow": ["youtube", "instagram", "threads", "tiktok"],
+    "noapi": ["instagram", "twitter", "facebook", "threads", "tiktok"],
 }
 
 
@@ -95,7 +96,10 @@ def _parse_iso_date(val: str) -> date:
 def resolve_platform_keys(spec: str) -> list[str]:
     """Memetakan 'all', 'fast', 'slow', atau daftar platform koma menjadi list terurut."""
     out = []
-    aliases = {"x": "twitter", "ig": "instagram", "fb": "facebook", "yt": "youtube", "tt": "tiktok"}
+    aliases = {
+        "x": "twitter", "ig": "instagram", "fb": "facebook", "yt": "youtube", "tt": "tiktok",
+        "sosmed": "noapi", "browser": "noapi", "tanpa_api": "noapi", "no-api": "noapi",
+    }
     for raw in str(spec or "all").split(","):
         tok = aliases.get(raw.strip().lower(), raw.strip().lower())
         if not tok:
@@ -386,7 +390,9 @@ def _build_runner_args(plat_key: str, span_days: int, args) -> list[str]:
         elif span_days <= 35:
             cli_args.append("--slice=week")
     elif plat_key == "instagram" and not IS_LII:
-        cli_args.extend(["--rescan", "--google"])
+        cli_args.append("--rescan")
+        if os.name == "nt":
+            cli_args.append("--google")
     return cli_args
 
 
@@ -500,6 +506,32 @@ def _run_one_platform(plat_key: str, since_d: date, until_d: date, args) -> bool
                 _ACTIVE_PROCS.discard(proc)
 
 
+def _acquire_global_backfill_lock():
+    """Menjamin backfill PU & LII di server Ubuntu berjalan bergantian (1 per 1) agar 1 akun sosmed tidak bentrok."""
+    if os.name == "nt":
+        return None
+    import fcntl
+    parent_dir = os.path.abspath(os.path.join(ROOT_DIR, ".."))
+    locks_dir = os.environ.get("SNA_ROOM_LOCK_DIR") or os.path.join(parent_dir, "rooms", "_locks")
+    os.makedirs(locks_dir, exist_ok=True)
+    lock_path = os.path.join(locks_dir, "date_backfill_global.lock")
+    fh = open(lock_path, "a+")
+    waited = 0
+    while True:
+        try:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fh.seek(0)
+            fh.truncate()
+            fh.write(f"project={PROJECT_LABEL} pid={os.getpid()} started={datetime.now(WIB).isoformat()}\n")
+            fh.flush()
+            return fh
+        except (OSError, IOError):
+            if waited % 60 == 0:
+                print(f"[BACKFILL QUEUE] Menunggu backfill project lain selesai dulu agar akun sosmed tidak tabrakan... ({datetime.now(WIB).strftime('%H:%M:%S')} WIB)", flush=True)
+            time.sleep(10.0)
+            waited += 10
+
+
 def run_backfill(
     windows: list[tuple[date, date]],
     platform_keys: list[str],
@@ -512,6 +544,7 @@ def run_backfill(
             _configure_room_environment()
         except Exception:
             pass
+    _global_bf_lock_fh = _acquire_global_backfill_lock()
 
     before_stats = {
         k: _count_csv_in_windows(PLATFORMS[k][1], windows)
