@@ -500,21 +500,23 @@ LIVE_REPO_SLUG = os.environ.get("GITHUB_REPO", "tangguhbarat/SNA-Dashboard-LIInd
 LIVE_RAW_ROOT = f"https://raw.githubusercontent.com/{LIVE_REPO_SLUG}/data-live"
 
 
-@st.cache_data(ttl=1800, show_spinner=False)
+@st.cache_data(ttl=300, show_spinner=False)
 def _sync_live_data_if_newer() -> float:
     """
-    Mengecek `data/live_manifest.json` di branch `data-live` setiap 30 menit (TTL=1800s).
+    Mengecek `data/live_manifest.json` di branch `data-live` setiap 5 menit (TTL=300s).
     Jika ada data hasil auto-scraping terbaru dari server Ubuntu, mengunduh Parquet & ringkasan SNA
     secara atomik di belakang layar tanpa me-restart sesi Streamlit Cloud.
     """
     import json
+    import time
     import urllib.request
 
+    cb = int(time.time() // 60)
     local_manifest_path = os.path.join(DATA_DIR, "live_manifest.json")
-    manifest_url = f"{LIVE_RAW_ROOT}/data/live_manifest.json"
+    manifest_url = f"{LIVE_RAW_ROOT}/data/live_manifest.json?cb={cb}"
     try:
-        req = urllib.request.Request(manifest_url, headers={"Cache-Control": "no-cache"})
-        with urllib.request.urlopen(req, timeout=4.0) as resp:
+        req = urllib.request.Request(manifest_url, headers={"Cache-Control": "no-cache", "Pragma": "no-cache"})
+        with urllib.request.urlopen(req, timeout=6.0) as resp:
             remote_manifest = json.loads(resp.read().decode("utf-8", errors="ignore"))
         remote_epoch = int(remote_manifest.get("updated_epoch", 0))
     except Exception:
@@ -528,7 +530,17 @@ def _sync_live_data_if_newer() -> float:
         except Exception:
             local_epoch = 0
 
-    if remote_epoch > local_epoch:
+    remote_rows = int(remote_manifest.get("total_rows", 0))
+    row_mismatch = False
+    if remote_rows > 0 and os.path.exists(PARQUET_PATH):
+        try:
+            import pyarrow.parquet as pq
+            if pq.ParquetFile(PARQUET_PATH).metadata.num_rows != remote_rows:
+                row_mismatch = True
+        except Exception:
+            row_mismatch = True
+
+    if remote_epoch > local_epoch or row_mismatch:
         os.makedirs(DATA_DIR, exist_ok=True)
         os.makedirs(os.path.join(BASE_DIR, "sna", "output"), exist_ok=True)
         rel_files_to_pull = [
@@ -537,23 +549,36 @@ def _sync_live_data_if_newer() -> float:
             "sna/output/nahdlatul_ulama_sna_summary.json",
             "sna/output/muhammadiyah_sna_summary.json",
             "sna/output/baznas_sna_summary.json",
-            "data/live_manifest.json",
         ]
+        parquet_ok = False
         for rel_p in rel_files_to_pull:
             dst = os.path.join(BASE_DIR, *rel_p.split("/"))
             tmp_dst = dst + ".dl_tmp"
             try:
-                f_url = f"{LIVE_RAW_ROOT}/{rel_p}"
-                with urllib.request.urlopen(f_url, timeout=25) as r_f, open(tmp_dst, "wb") as out_f:
+                f_url = f"{LIVE_RAW_ROOT}/{rel_p}?v={remote_epoch}"
+                req_f = urllib.request.Request(f_url, headers={"Cache-Control": "no-cache"})
+                to_sec = 45 if rel_p.endswith(".parquet") else 20
+                with urllib.request.urlopen(req_f, timeout=to_sec) as r_f, open(tmp_dst, "wb") as out_f:
                     out_f.write(r_f.read())
-                if os.path.getsize(tmp_dst) > 20:
+                if os.path.getsize(tmp_dst) > 100:
                     os.replace(tmp_dst, dst)
+                    if rel_p == "data/enriched_corpus_for_sna.parquet":
+                        parquet_ok = True
             except Exception:
                 if os.path.exists(tmp_dst):
                     try:
                         os.remove(tmp_dst)
                     except Exception:
                         pass
+
+        if parquet_ok:
+            try:
+                tmp_m = local_manifest_path + ".dl_tmp"
+                with open(tmp_m, "w", encoding="utf-8") as mf:
+                    json.dump(remote_manifest, mf, ensure_ascii=False, indent=2)
+                os.replace(tmp_m, local_manifest_path)
+            except Exception:
+                pass
 
     return os.path.getmtime(PARQUET_PATH) if os.path.exists(PARQUET_PATH) else 0.0
 
@@ -562,10 +587,10 @@ def load_main_data():
     _sync_live_data_if_newer()
     for p in [PARQUET_PATH, CSV_PATH, MASTER_PARQUET, MASTER_CSV]:
         if os.path.exists(p):
-            return _load_main_data_cached(f"v6:{p}:{os.path.getmtime(p)}")
+            return _load_main_data_cached(f"v7:{p}:{os.path.getmtime(p)}")
     csv_files = sorted(glob.glob(os.path.join(SCRAPE_DIR, 'scraped_*_Only.csv')))
     sig = "|".join(f"{os.path.basename(f)}:{os.path.getmtime(f)}" for f in csv_files)
-    return _load_main_data_cached(f"v6:scrape:{sig}")
+    return _load_main_data_cached(f"v7:scrape:{sig}")
 
 
 def filter_dataset(df, selected_topic='Semua', selected_platform='Semua', start_date=None, end_date=None):
