@@ -31,10 +31,10 @@ def _extract_top_words(df, col='cleaned_content', top_n=35):
         col = 'raw_content' if 'raw_content' in df.columns else df.columns[0]
         
     for text in df[col].dropna():
-        cleaned_txt = re.sub(r'https?://\S+|www\.\S+|@[\w\.-]+', ' ', str(text).lower())
-        tokens = re.findall(r'#[a-zA-Z0-9_]{3,28}|\b[a-zA-Z]{3,18}\b', cleaned_txt)
+        cleaned_txt = re.sub(r'https?://\S+|www\.\S+', ' ', str(text).lower())
+        tokens = [m.rstrip('.') for m in re.findall(r'@[a-zA-Z0-9_.]{2,30}|#[a-zA-Z0-9_]{3,28}|\b[a-zA-Z]{3,18}\b', cleaned_txt)]
         for t in tokens:
-            if t.lstrip('#') not in INDONESIAN_STOPWORDS and len(t.lstrip('#')) > 3:
+            if t.lstrip('#@') not in INDONESIAN_STOPWORDS and len(t.lstrip('#@')) > 3:
                 words_counter[t] += 1
                 
     top_items = words_counter.most_common(top_n)
