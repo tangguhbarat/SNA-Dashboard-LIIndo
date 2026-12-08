@@ -441,9 +441,9 @@ def _extract_top_issues_cached(_df, _sig, top_n=15):
     scale = max(1.0, len(_df) / max(1, len(sample_s)))
     all_terms = []
     for text in sample_s:
-        cleaned_txt = re.sub(r'https?://\S+|www\.\S+|[@#][\w\.-]+', ' ', str(text).lower())
-        words = re.findall(r'\b[a-zA-Z]{4,18}\b', cleaned_txt)
-        all_terms.extend([w for w in words if w not in STOPWORDS_ID])
+        cleaned_txt = re.sub(r'https?://\S+|www\.\S+|@[\w\.-]+', ' ', str(text).lower())
+        words = re.findall(r'#[a-zA-Z0-9_]{3,28}|\b[a-zA-Z]{4,18}\b', cleaned_txt)
+        all_terms.extend([w for w in words if w.lstrip('#') not in STOPWORDS_ID])
 
     counter = Counter(all_terms).most_common(top_n)
     if not counter:
@@ -477,9 +477,9 @@ def _plot_crossplatform_diffusion_cached(_df, _sig, top_n=8):
     sample_s = _df['cleaned_content'].dropna().sample(min(15000, len(_df)), random_state=42) if len(_df) > 15000 else _df['cleaned_content'].dropna()
     all_terms = []
     for text in sample_s:
-        cleaned_txt = re.sub(r'https?://\S+|www\.\S+|[@#][\w\.-]+', ' ', str(text).lower())
-        words = re.findall(r'\b[a-zA-Z]{4,18}\b', cleaned_txt)
-        all_terms.extend([w for w in words if w not in STOPWORDS_ID])
+        cleaned_txt = re.sub(r'https?://\S+|www\.\S+|@[\w\.-]+', ' ', str(text).lower())
+        words = re.findall(r'#[a-zA-Z0-9_]{3,28}|\b[a-zA-Z]{4,18}\b', cleaned_txt)
+        all_terms.extend([w for w in words if w.lstrip('#') not in STOPWORDS_ID])
     top_terms = [t[0] for t in Counter(all_terms).most_common(top_n)]
 
     if not top_terms:
@@ -671,9 +671,9 @@ def _get_top_terms_cached(_df, _sig, top_n=20):
     scale = max(1.0, len(_df) / max(1, len(sample_s)))
     all_terms = []
     for text in sample_s:
-        cleaned_txt = re.sub(r'https?://\S+|www\.\S+|[@#][\w\.-]+', ' ', str(text).lower())
-        words = re.findall(r'\b[a-zA-Z]{4,18}\b', cleaned_txt)
-        all_terms.extend([w for w in words if w not in STOPWORDS_ID])
+        cleaned_txt = re.sub(r'https?://\S+|www\.\S+|@[\w\.-]+', ' ', str(text).lower())
+        words = re.findall(r'#[a-zA-Z0-9_]{3,28}|\b[a-zA-Z]{4,18}\b', cleaned_txt)
+        all_terms.extend([w for w in words if w.lstrip('#') not in STOPWORDS_ID])
 
     counter = Counter(all_terms).most_common(top_n)
     if not counter:
