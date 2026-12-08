@@ -31,7 +31,8 @@ def _extract_top_words(df, col='cleaned_content', top_n=35):
         col = 'raw_content' if 'raw_content' in df.columns else df.columns[0]
         
     for text in df[col].dropna():
-        tokens = re.findall(r'[a-zA-Z]{3,}', str(text).lower())
+        cleaned_txt = re.sub(r'https?://\S+|www\.\S+|[@#][\w\.-]+', ' ', str(text).lower())
+        tokens = re.findall(r'[a-zA-Z]{3,18}', cleaned_txt)
         for t in tokens:
             if t not in INDONESIAN_STOPWORDS and len(t) > 3:
                 words_counter[t] += 1

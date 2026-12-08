@@ -851,7 +851,8 @@ def _get_frequent_words(df, max_words=25, sentiment_filter=None):
     sample = sub['cleaned_content'].dropna().sample(min(3000, len(sub)), random_state=42)
     tokens = []
     for text in sample:
-        words = re.findall(r'\b[a-zA-Z]{4,}\b', str(text).lower())
+        cleaned_txt = re.sub(r'https?://\S+|www\.\S+|[@#][\w\.-]+', ' ', str(text).lower())
+        words = re.findall(r'\b[a-zA-Z]{4,18}\b', cleaned_txt)
         tokens.extend([w for w in words if w not in ID_STOPWORDS and w not in _EXTRA_NOISE_WORDS])
         
     counts = collections.Counter(tokens).most_common(max_words)
@@ -1008,8 +1009,8 @@ def _fmt_nmf_term(phrase):
 
 def _tokenize_for_nmf(text):
     """Tokenisasi in-memory khusus ekstraksi fitur topik LII (tidak mengubah data asli df sedikit pun)."""
-    s = re.sub(r'https?://\S+|@\w+', ' ', str(text).lower())
-    toks = [w for w in re.findall(r'[a-z]+', s) if 3 <= len(w) <= 20 and w not in _NMF_FEATURE_STOPWORDS_LII]
+    s = re.sub(r'https?://\S+|www\.\S+|[@#][\w\.-]+', ' ', str(text).lower())
+    toks = [w for w in re.findall(r'[a-z]+', s) if 3 <= len(w) <= 16 and w not in _NMF_FEATURE_STOPWORDS_LII]
     return ' '.join(toks)
 
 
@@ -1221,7 +1222,7 @@ def _discover_dynamic_issues(df_sub=None, max_topics=6):
     if df_sub is None or len(df_sub) == 0:
         return []
     n_target = max(6, int(max_topics or 6))
-    records = _discover_dynamic_issues_cached(df_sub, _df_sig(df_sub, n_target), n_target)
+    records = _discover_dynamic_issues_cached(df_sub, ('v2_nohash', _df_sig(df_sub, n_target)), n_target)
     return records[:max_topics] if max_topics else records
 
 
@@ -1934,8 +1935,9 @@ def _extract_dynamic_freqs(df_slice, top_n=37, is_negative=False):
     
     words = []
     for t in df_slice[col].dropna().head(3000):
-        t_clean = clean_lii_entities(str(t).lower())
-        tokens = re.findall(r'[a-z]{3,}', t_clean)
+        t_no_tag = re.sub(r'https?://\S+|www\.\S+|[@#][\w\.-]+', ' ', str(t).lower())
+        t_clean = clean_lii_entities(t_no_tag)
+        tokens = re.findall(r'[a-z]{3,18}', t_clean)
         for w in tokens:
             if w not in ALL_STOPWORDS and w not in noise and w not in _EXTRA_NOISE_WORDS and len(w) > 3:
                 words.append(w.capitalize())
