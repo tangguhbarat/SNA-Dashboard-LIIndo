@@ -379,7 +379,18 @@ def _build_runner_args(plat_key: str, span_days: int, args) -> list[str]:
         cli_args.append("--ta")
     if args.topic:
         cli_args.append(f"--topic={args.topic}")
-    if args.all_keywords and plat_key in ("instagram", "threads", "twitter", "facebook", "news", "youtube", "tiktok"):
+    if getattr(args, "no_abbrev", False):
+        kw_val = (
+            "Nahdlatul Ulama,Muhammadiyah,Badan Amil Zakat Nasional"
+            if IS_LII else
+            "Kementerian Pekerjaan Umum,Menteri Pekerjaan Umum"
+        )
+        cli_args.append(f"--keyword={kw_val}")
+    elif getattr(args, "keyword", None):
+        cli_args.append(f"--keyword={args.keyword}")
+    elif getattr(args, "primary", False):
+        cli_args.append("--primary")
+    elif args.all_keywords and plat_key in ("instagram", "threads", "twitter", "facebook", "news", "youtube", "tiktok"):
         cli_args.append("--all-keywords")
     if args.target and plat_key in ("instagram", "threads"):
         cli_args.append(f"--limit={args.target}")
@@ -556,6 +567,17 @@ def run_backfill(
     print("=" * 72)
     print("Window Target :", ", ".join(f"{a}" if a == b else f"{a}..{b}" for a, b in windows))
     print("Platform      :", ", ".join(PLATFORMS[k][0] for k in platform_keys))
+    if getattr(args, "no_abbrev", False):
+        kw_mode = "KEYWORD UTAMA NON-SINGKATAN (Nahdlatul Ulama, Muhammadiyah, Badan Amil Zakat Nasional)" if IS_LII else "KEYWORD UTAMA NON-SINGKATAN (Kementerian Pekerjaan Umum, Menteri Pekerjaan Umum)"
+    elif getattr(args, "keyword", None):
+        kw_mode = f"CUSTOM KEYWORD ({args.keyword})"
+    elif getattr(args, "primary", False):
+        kw_mode = "KEYWORD UTAMA PER TOPIK (--primary)"
+    elif args.all_keywords:
+        kw_mode = "SEMUA KEYWORD (--all-keywords)"
+    else:
+        kw_mode = "DEFAULT PER PLATFORM"
+    print("Keyword Mode  :", kw_mode)
     print("Mode Eksekusi :", "PARALEL per grup" if args.parallel else "SEKUENSIAL")
     print("Pipeline DB   :", "AKTIF (Ingest + Label + Export + Publish)" if args.pipeline else "CSV ScrapeData Saja")
     print("=" * 72)
@@ -684,6 +706,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--per-day", action="store_true", help="Jalankan terpisah per 1 hari alih-alih menggabung rentang berurutan")
     parser.add_argument("--platforms", "-p", type=str, default="all", help="all, fast, slow, atau koma: news,twitter,youtube,instagram,threads,tiktok,facebook")
     parser.add_argument("--topic", type=str, default=None, help="Filter topik opsional")
+    parser.add_argument("--primary", action="store_true", help="Hanya pakai 1 keyword utama pertama per topik (cepat)")
+    parser.add_argument("--no-abbrev", action="store_true", help="Hanya pakai keyword utama non-singkatan (tanpa PU/NU/PBNU/BAZNAS)")
+    parser.add_argument("--keyword", "-k", type=str, default=None, help="Filter keyword spesifik dipisah koma")
     parser.add_argument("--all-keywords", action="store_true", help="Pakai seluruh keyword (termasuk turunan pada IG/Threads)")
     parser.add_argument("--target", type=int, default=None, help="Target kuota per keyword (opsional)")
     parser.add_argument("--timeout", type=int, default=10800, help="Batas waktu per platform per window dalam detik (default: 10800)")
