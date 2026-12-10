@@ -464,9 +464,14 @@ def ingest_scraped_csvs(platforms=None, scrape_dir: str = SCRAPE_DIR, db_path: s
             wib_str, d_str = None, None
             if parse_wib_fn is not None and c_raw:
                 wib_str, d_str, _ = parse_wib_fn(c_raw, platform_name=plat)
+            has_explicit_date = bool(d_str)
             if not d_str:
                 m_d = re.search(r"(\d{4}-\d{2}-\d{2})", c_raw)
-                d_str = m_d.group(1) if m_d else today_str
+                if m_d:
+                    d_str = m_d.group(1)
+                    has_explicit_date = True
+                else:
+                    d_str = today_str
             if not wib_str:
                 wib_str = f"{d_str} 12:00:00 WIB"
             ym_str = d_str[:7]
@@ -487,7 +492,7 @@ def ingest_scraped_csvs(platforms=None, scrape_dir: str = SCRAPE_DIR, db_path: s
             if loc_str.lower() in ("nan", "none"):
                 loc_str = ""
 
-            exists = cur.execute("SELECT is_labeled FROM posts WHERE norm_url = ?", (norm_u,)).fetchone()
+            exists = cur.execute("SELECT is_labeled, date_str FROM posts WHERE norm_url = ?", (norm_u,)).fetchone()
             if exists is None:
                 cur.execute(
                     """
@@ -509,22 +514,43 @@ def ingest_scraped_csvs(platforms=None, scrape_dir: str = SCRAPE_DIR, db_path: s
                 plat_new += 1
                 stats["inserted_new"] += 1
             else:
-                cur.execute(
-                    """
-                    UPDATE posts
-                    SET likes = MAX(likes, ?),
-                        comments = MAX(comments, ?),
-                        shares = MAX(shares, ?),
-                        reposts = MAX(reposts, ?),
-                        views = MAX(views, ?),
-                        total_engagement = MAX(total_engagement, ?),
-                        reach = MAX(reach, ?),
-                        location = CASE WHEN (location IS NULL OR location = '') AND ? != '' THEN ? ELSE location END,
-                        updated_at = ?
-                    WHERE norm_url = ?
-                    """,
-                    (likes, comments, shares, reposts, views, tot_eng, reach, loc_str, loc_str, now_iso, norm_u),
-                )
+                if has_explicit_date and exists[1] != d_str:
+                    cur.execute(
+                        """
+                        UPDATE posts
+                        SET created_at = ?,
+                            date_str = ?,
+                            year_month = ?,
+                            likes = MAX(likes, ?),
+                            comments = MAX(comments, ?),
+                            shares = MAX(shares, ?),
+                            reposts = MAX(reposts, ?),
+                            views = MAX(views, ?),
+                            total_engagement = MAX(total_engagement, ?),
+                            reach = MAX(reach, ?),
+                            location = CASE WHEN (location IS NULL OR location = '') AND ? != '' THEN ? ELSE location END,
+                            updated_at = ?
+                        WHERE norm_url = ?
+                        """,
+                        (wib_str, d_str, ym_str, likes, comments, shares, reposts, views, tot_eng, reach, loc_str, loc_str, now_iso, norm_u),
+                    )
+                else:
+                    cur.execute(
+                        """
+                        UPDATE posts
+                        SET likes = MAX(likes, ?),
+                            comments = MAX(comments, ?),
+                            shares = MAX(shares, ?),
+                            reposts = MAX(reposts, ?),
+                            views = MAX(views, ?),
+                            total_engagement = MAX(total_engagement, ?),
+                            reach = MAX(reach, ?),
+                            location = CASE WHEN (location IS NULL OR location = '') AND ? != '' THEN ? ELSE location END,
+                            updated_at = ?
+                        WHERE norm_url = ?
+                        """,
+                        (likes, comments, shares, reposts, views, tot_eng, reach, loc_str, loc_str, now_iso, norm_u),
+                    )
                 stats["updated_existing"] += 1
 
         conn.commit()
