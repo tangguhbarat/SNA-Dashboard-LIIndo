@@ -650,6 +650,93 @@ def run_backfill(
     return results
 
 
+def inspect_platform_cell_gaps(
+    platform_keys: list[str],
+    check_since: str,
+    check_until: str,
+    min_count: int = 1,
+) -> dict[str, list[tuple[date, date]]]:
+    """Mendeteksi rentang tanggal di mana sebuah platform memiliki < min_count baris di DB."""
+    df_db, _ = _load_database_frame()
+    s_bound = _parse_iso_date(check_since)
+    u_bound = _parse_iso_date(check_until)
+    if u_bound < s_bound:
+        s_bound, u_bound = u_bound, s_bound
+    all_days = [s_bound + timedelta(days=i) for i in range((u_bound - s_bound).days + 1)]
+
+    grid = {}
+    if not df_db.empty and "platform" in df_db.columns:
+        dt_s = pd.to_datetime(df_db["_dt"].astype(str).str.replace(" WIB", "", regex=False), errors="coerce")
+        m = dt_s.notna() & (dt_s.dt.date >= s_bound) & (dt_s.dt.date <= u_bound)
+        if m.any():
+            sub = pd.DataFrame({"d": dt_s[m].dt.date, "p": df_db.loc[m, "platform"].astype(str)})
+            for (d_val, p_val), cnt in sub.groupby(["d", "p"]).size().items():
+                grid[(d_val, p_val)] = int(cnt)
+
+    per_plat_windows: dict[str, list[tuple[date, date]]] = {}
+    for pk in platform_keys:
+        p_name = PLATFORMS[pk][0]
+        missing = [d for d in all_days if grid.get((d, p_name), 0) < min_count]
+        if missing:
+            per_plat_windows[pk] = _group_contiguous_dates(missing)
+    return per_plat_windows
+
+
+def run_platform_cell_backfill(platform_keys: list[str], args) -> dict:
+    """Menjalankan penambalan otomatis hanya pada sel (Tanggal x Platform) yang masih 0 (< min_count)."""
+    today_wib = datetime.now(WIB).date()
+    s_str = args.since or "2026-11-05"
+    u_str = args.until or today_wib.isoformat()
+    min_cnt = max(1, int(getattr(args, "min_cell", 1) or 1))
+    plan = inspect_platform_cell_gaps(platform_keys, s_str, u_str, min_count=min_cnt)
+
+    if not plan:
+        print(f"[CELL-FILL] Seluruh platform ({', '.join(PLATFORMS[k][0] for k in platform_keys)}) sudah terisi >= {min_cnt} data pada {s_str} s.d. {u_str}!")
+        return {}
+
+    if os.name != "nt":
+        try:
+            from server_pipeline.orchestrator import _configure_room_environment
+            _configure_room_environment()
+        except Exception:
+            pass
+    _global_bf_lock_fh = _acquire_global_backfill_lock()
+
+    print("\n" + "=" * 72)
+    print(f"SMART CELL-GAP BACKFILL — {PROJECT_LABEL} ({s_str} s.d. {u_str})")
+    print("=" * 72)
+    for pk, wins in plan.items():
+        w_lbl = ", ".join(f"{a}" if a == b else f"{a}..{b}" for a, b in wins)
+        print(f"  - {PLATFORMS[pk][0]:<10} : {len(wins)} jendela bolong -> {w_lbl}")
+    print("=" * 72)
+
+    results = {}
+    touched_plats = []
+    for pk, wins in plan.items():
+        p_name = PLATFORMS[pk][0]
+        touched_plats.append(p_name)
+        for w_s, w_e in wins:
+            _clear_overlapping_window_markers(w_s, w_e, [pk])
+            if pk == "instagram":
+                _reset_ig_phase1_flags()
+            results[(str(w_s), str(w_e), pk)] = _run_one_platform(pk, w_s, w_e, args)
+
+    if args.pipeline and touched_plats:
+        print("\n[PIPELINE] Menjalankan DB Ingest -> IndoBERT/Gemini Labeling -> Parquet -> Publish...")
+        from server_pipeline.orchestrator import pipeline_file_lock, _ingest_label_and_publish
+        from server_pipeline.db_store import seed_from_parquet_if_empty
+
+        with pipeline_file_lock():
+            seed_from_parquet_if_empty()
+            _ingest_label_and_publish(
+                platforms=list(dict.fromkeys(touched_plats)),
+                mode="backfill",
+                rebuild_sna=not args.no_sna,
+                dry_run=args.dry_run,
+            )
+    return results
+
+
 def resolve_target_windows(args) -> list[tuple[date, date]]:
     """Menentukan list (start_date, end_date) dari --date, --dates, --since/--until, atau --fill-gaps."""
     today_wib = datetime.now(WIB).date()
@@ -698,7 +785,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawTextHelpFormatter,
     )
     parser.add_argument("--check-gaps", "--gaps", action="store_true", help="Cek tanggal kosong di database lalu keluar")
-    parser.add_argument("--fill-gaps", "--auto-fill", action="store_true", help="Otomatis deteksi tanggal kosong lalu scrape")
+    parser.add_argument("--fill-gaps", "--auto-fill", action="store_true", help="Otomatis deteksi tanggal kosong total lalu scrape")
+    parser.add_argument("--fill-platform-gaps", "--fill-cells", action="store_true", help="Otomatis deteksi & tambal setiap sel (Tanggal x Platform) yang masih 0")
+    parser.add_argument("--min-cell", type=int, default=1, help="Ambang minimal baris per sel untuk --fill-platform-gaps (default: 1)")
     parser.add_argument("--date", type=str, help="1 tanggal target atau daftar koma (YYYY-MM-DD)")
     parser.add_argument("--dates", nargs="+", help="Beberapa tanggal target (mis: --dates 2026-11-28 2026-11-29)")
     parser.add_argument("--since", type=str, help="Tanggal awal rentang (YYYY-MM-DD)")
@@ -741,6 +830,16 @@ def main(argv=None):
     if args.check_gaps:
         info = inspect_date_gaps(args.since, args.until)
         print_gap_report(info)
+        return
+
+    if getattr(args, "fill_platform_gaps", False):
+        try:
+            platform_keys = resolve_platform_keys(args.platforms)
+            run_platform_cell_backfill(platform_keys, args)
+        except KeyboardInterrupt:
+            _terminate_all_active_procs()
+            print("\n[STOPPED] Smart cell-gap scraper dihentikan dengan aman.")
+            sys.exit(130)
         return
 
     try:
