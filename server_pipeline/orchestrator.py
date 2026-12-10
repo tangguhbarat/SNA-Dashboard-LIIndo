@@ -360,8 +360,8 @@ def main():
             _run_scrapers_parallel(
                 [
                     ("run_news_only.py", [], {**fast_env, "TARGET_RESULTS": news_target}, 480),
-                    ("run_twitter_only.py", ["--no-slice", "--relay"], {**fast_env, "TW_RELAY": "1"}, 660),
-                    ("run_facebook_only.py", ["--relay"], {**fast_env, "FB_RELAY": "1"}, int(os.environ.get("FAST30_FB_TIMEOUT", "720"))),
+                    ("run_twitter_only.py", ["--no-slice", "--relay"], {**fast_env, "TW_RELAY": "1", "TW_RELAY_MAX_KWS": os.environ.get("FAST30_TW_RELAY_KWS", "4")}, 660),
+                    ("run_facebook_only.py", ["--relay"], {**fast_env, "FB_RELAY": "1", "FB_RELAY_MAX_KWS": os.environ.get("FAST30_FB_RELAY_KWS", "4")}, int(os.environ.get("FAST30_FB_TIMEOUT", "720"))),
                 ],
                 stagger_sec=6.0,
             )
