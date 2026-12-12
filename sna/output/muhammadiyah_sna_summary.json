@@ -1,0 +1,228 @@
+{
+  "topic": "Muhammadiyah",
+  "total_nodes": 22238,
+  "total_edges": 19394,
+  "exported_gexf_nodes": 12000,
+  "top_influencers": [
+    {
+      "rank": 1,
+      "user": "muhammadiyah",
+      "in_degree": 1868,
+      "out_degree": 562,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 12.01,
+      "platform": "Twitter",
+      "engagement": 6382
+    },
+    {
+      "rank": 2,
+      "user": "lensamu",
+      "in_degree": 440,
+      "out_degree": 301,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 30.6,
+      "platform": "Instagram",
+      "engagement": 1190977
+    },
+    {
+      "rank": 3,
+      "user": "suaramuhammadiyah",
+      "in_degree": 415,
+      "out_degree": 514,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 19.49,
+      "platform": "News",
+      "engagement": 8194
+    },
+    {
+      "rank": 4,
+      "user": "pwmu_co",
+      "in_degree": 202,
+      "out_degree": 429,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 25.74,
+      "platform": "News",
+      "engagement": 0
+    },
+    {
+      "rank": 5,
+      "user": "nahdlatululama",
+      "in_degree": 156,
+      "out_degree": 0,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": -7.69,
+      "platform": "Mentioned",
+      "engagement": 0
+    },
+    {
+      "rank": 6,
+      "user": "tvmuhammadiyah",
+      "in_degree": 145,
+      "out_degree": 161,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 18.31,
+      "platform": "Twitter",
+      "engagement": 10588
+    },
+    {
+      "rank": 7,
+      "user": "uc_xaodvgoo367kmakkrkt6g",
+      "in_degree": 144,
+      "out_degree": 59,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 0.0,
+      "platform": "YouTube",
+      "engagement": 60526
+    },
+    {
+      "rank": 8,
+      "user": "abu_sholih_bin_basri",
+      "in_degree": 140,
+      "out_degree": 6,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 20.0,
+      "platform": "Facebook",
+      "engagement": 1679
+    },
+    {
+      "rank": 9,
+      "user": "ucyc_hkk09n37jixyrqu-i_q",
+      "in_degree": 133,
+      "out_degree": 59,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 8.13,
+      "platform": "YouTube",
+      "engagement": 18914
+    },
+    {
+      "rank": 10,
+      "user": "gmail.com",
+      "in_degree": 128,
+      "out_degree": 0,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 31.25,
+      "platform": "Mentioned",
+      "engagement": 0
+    },
+    {
+      "rank": 11,
+      "user": "muipusat",
+      "in_degree": 112,
+      "out_degree": 3,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 0.0,
+      "platform": "TikTok",
+      "engagement": 63
+    },
+    {
+      "rank": 12,
+      "user": "ucvvgjxxcj20rhr8tcjy77jq",
+      "in_degree": 111,
+      "out_degree": 82,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 17.77,
+      "platform": "YouTube",
+      "engagement": 42005
+    },
+    {
+      "rank": 13,
+      "user": "suara'aisyiyah",
+      "in_degree": 105,
+      "out_degree": 170,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 19.65,
+      "platform": "News",
+      "engagement": 0
+    },
+    {
+      "rank": 14,
+      "user": "subantarprod8047",
+      "in_degree": 98,
+      "out_degree": 0,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 8.16,
+      "platform": "Mentioned",
+      "engagement": 0
+    },
+    {
+      "rank": 15,
+      "user": "tarqum_aziz_jurnalismu",
+      "in_degree": 93,
+      "out_degree": 46,
+      "sentiment": "Positif",
+      "emotion": "Joy",
+      "nss": 75.0,
+      "platform": "Facebook",
+      "engagement": 161729
+    },
+    {
+      "rank": 16,
+      "user": "pimpinanpusataisyiyah",
+      "in_degree": 90,
+      "out_degree": 33,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 13.2,
+      "platform": "News",
+      "engagement": 0
+    },
+    {
+      "rank": 17,
+      "user": "sorotan",
+      "in_degree": 86,
+      "out_degree": 0,
+      "sentiment": "Positif",
+      "emotion": "Joy",
+      "nss": 39.53,
+      "platform": "Mentioned",
+      "engagement": 0
+    },
+    {
+      "rank": 18,
+      "user": "prabowo",
+      "in_degree": 86,
+      "out_degree": 0,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": -16.28,
+      "platform": "Mentioned",
+      "engagement": 0
+    },
+    {
+      "rank": 19,
+      "user": "ppaisyiyahofficial",
+      "in_degree": 82,
+      "out_degree": 50,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 31.82,
+      "platform": "Facebook",
+      "engagement": 7057
+    },
+    {
+      "rank": 20,
+      "user": "ucetbdkwwyko-a46utjhlrkq",
+      "in_degree": 74,
+      "out_degree": 122,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 17.43,
+      "platform": "YouTube",
+      "engagement": 5640
+    }
+  ]
+}

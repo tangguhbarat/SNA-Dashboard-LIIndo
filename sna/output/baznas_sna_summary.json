@@ -1,0 +1,228 @@
+{
+  "topic": "BAZNAS",
+  "total_nodes": 10341,
+  "total_edges": 15043,
+  "exported_gexf_nodes": 10341,
+  "top_influencers": [
+    {
+      "rank": 1,
+      "user": "baznasindonesia",
+      "in_degree": 2283,
+      "out_degree": 2463,
+      "sentiment": "Positif",
+      "emotion": "Anticipation",
+      "nss": 65.96,
+      "platform": "Instagram",
+      "engagement": 271239
+    },
+    {
+      "rank": 2,
+      "user": "beasiswabaznasri",
+      "in_degree": 1660,
+      "out_degree": 301,
+      "sentiment": "Positif",
+      "emotion": "Anticipation",
+      "nss": 87.19,
+      "platform": "Instagram",
+      "engagement": 53180
+    },
+    {
+      "rank": 3,
+      "user": "sodikmudjahid",
+      "in_degree": 1612,
+      "out_degree": 84,
+      "sentiment": "Positif",
+      "emotion": "Joy",
+      "nss": 90.4,
+      "platform": "Instagram",
+      "engagement": 4598
+    },
+    {
+      "rank": 4,
+      "user": "baznas",
+      "in_degree": 812,
+      "out_degree": 127,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 36.86,
+      "platform": "News",
+      "engagement": 0
+    },
+    {
+      "rank": 5,
+      "user": "idy_muzayyad",
+      "in_degree": 781,
+      "out_degree": 53,
+      "sentiment": "Positif",
+      "emotion": "Joy",
+      "nss": 90.95,
+      "platform": "Instagram",
+      "engagement": 1252
+    },
+    {
+      "rank": 6,
+      "user": "idy_muzayyad.",
+      "in_degree": 768,
+      "out_degree": 0,
+      "sentiment": "Positif",
+      "emotion": "Anticipation",
+      "nss": 92.97,
+      "platform": "Mentioned",
+      "engagement": 0
+    },
+    {
+      "rank": 7,
+      "user": "baznas.go.id",
+      "in_degree": 376,
+      "out_degree": 0,
+      "sentiment": "Positif",
+      "emotion": "Neutral",
+      "nss": 53.72,
+      "platform": "Mentioned",
+      "engagement": 0
+    },
+    {
+      "rank": 8,
+      "user": "badanamilzakat",
+      "in_degree": 342,
+      "out_degree": 76,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 26.98,
+      "platform": "Facebook",
+      "engagement": 2129
+    },
+    {
+      "rank": 9,
+      "user": "baznaskab_majalengka",
+      "in_degree": 232,
+      "out_degree": 209,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 35.03,
+      "platform": "News",
+      "engagement": 0
+    },
+    {
+      "rank": 10,
+      "user": "ucmy29i5na-p9q108py5by4w",
+      "in_degree": 175,
+      "out_degree": 1268,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 26.61,
+      "platform": "YouTube",
+      "engagement": 64385
+    },
+    {
+      "rank": 11,
+      "user": "baznasprov_lampung",
+      "in_degree": 108,
+      "out_degree": 104,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 25.29,
+      "platform": "News",
+      "engagement": 0
+    },
+    {
+      "rank": 12,
+      "user": "gmail.com",
+      "in_degree": 108,
+      "out_degree": 0,
+      "sentiment": "Positif",
+      "emotion": "Anticipation",
+      "nss": 61.11,
+      "platform": "Mentioned",
+      "engagement": 0
+    },
+    {
+      "rank": 13,
+      "user": "baznasbazis",
+      "in_degree": 106,
+      "out_degree": 43,
+      "sentiment": "Positif",
+      "emotion": "Anticipation",
+      "nss": 58.97,
+      "platform": "Instagram",
+      "engagement": 57792
+    },
+    {
+      "rank": 14,
+      "user": "sorotan",
+      "in_degree": 106,
+      "out_degree": 0,
+      "sentiment": "Positif",
+      "emotion": "Trust",
+      "nss": 79.25,
+      "platform": "Mentioned",
+      "engagement": 0
+    },
+    {
+      "rank": 15,
+      "user": "baznaskotapalembang",
+      "in_degree": 89,
+      "out_degree": 127,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 33.2,
+      "platform": "News",
+      "engagement": 0
+    },
+    {
+      "rank": 16,
+      "user": "baznasjatim",
+      "in_degree": 85,
+      "out_degree": 51,
+      "sentiment": "Positif",
+      "emotion": "Anticipation",
+      "nss": 72.73,
+      "platform": "Instagram",
+      "engagement": 14786
+    },
+    {
+      "rank": 17,
+      "user": "baznaskotasemarang",
+      "in_degree": 83,
+      "out_degree": 101,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 14.97,
+      "platform": "News",
+      "engagement": 1066
+    },
+    {
+      "rank": 18,
+      "user": "baznas_kota_batam",
+      "in_degree": 71,
+      "out_degree": 30,
+      "sentiment": "Positif",
+      "emotion": "Anticipation",
+      "nss": 71.43,
+      "platform": "Facebook",
+      "engagement": 3294
+    },
+    {
+      "rank": 19,
+      "user": "tribun_singkawang",
+      "in_degree": 58,
+      "out_degree": 0,
+      "sentiment": "Positif",
+      "emotion": "Trust",
+      "nss": 100.0,
+      "platform": "Facebook",
+      "engagement": 127
+    },
+    {
+      "rank": 20,
+      "user": "baznas_majalengka",
+      "in_degree": 57,
+      "out_degree": 32,
+      "sentiment": "Positif",
+      "emotion": "Trust",
+      "nss": 62.96,
+      "platform": "Facebook",
+      "engagement": 13892
+    }
+  ]
+}
