@@ -391,8 +391,11 @@ def main():
     args = parser.parse_args()
 
     from server_pipeline import db_store
-    from server_pipeline.lock_manager import pipeline_file_lock
+    from server_pipeline.orchestrator import pipeline_file_lock, _configure_room_environment
     from server_pipeline.labeler_engine import load_gemini_keys, label_unlabeled_batch
+
+    if os.name != "nt":
+        _configure_room_environment()
 
     mode_str = "APPLY (SIMPAN PERMANEN)" if args.apply else "DRY-RUN (AUDIT SAJA)"
     print("=" * 78)
