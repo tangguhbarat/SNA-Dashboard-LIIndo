@@ -124,6 +124,25 @@ def label_unlabeled_batch(
     models = get_indobert_models()
     gemini_keys = load_gemini_keys()
     texts = [str(r.get("raw_content") or r.get("cleaned_content") or "") for r in rows]
+    translated_map = {}
+    try:
+        from server_pipeline import db_store as _dbs
+        from tools.translate_en_posts import (
+            is_english_dominant,
+            translate_en_batch_to_id,
+            ensure_domain_anchor_preserved,
+        )
+        en_idx = [idx for idx, t in enumerate(texts) if is_english_dominant(t)]
+        if en_idx:
+            en_src = [texts[idx] for idx in en_idx]
+            id_out = translate_en_batch_to_id(en_src, gemini_keys=gemini_keys, is_lii=True)
+            for idx, tr_t in zip(en_idx, id_out):
+                safe_t = ensure_domain_anchor_preserved(texts[idx], tr_t, rows[idx], _dbs)
+                if safe_t and safe_t != texts[idx]:
+                    texts[idx] = safe_t
+                    translated_map[idx] = safe_t
+    except Exception:
+        pass
 
     raw_sents = ["Netral"] * len(rows)
     raw_sent_confs = [0.65] * len(rows)
@@ -218,6 +237,7 @@ def label_unlabeled_batch(
 
         results.append({
             "norm_url": r["norm_url"],
+            "translated_content": translated_map.get(i),
             "raw_indobert_sentiment": r_sent,
             "predicted_sentiment": final_sent,
             "sentiment_name": final_sent,

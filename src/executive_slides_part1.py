@@ -96,7 +96,8 @@ def render_slide_volume_user_engagement_reach(df, selected_topic='MBG', topic_la
             items = []
             for plat, col in order_meta:
                 val = int(plat_eng.get(plat, 0))
-                pct = round((val / total_p_eng) * 100) if total_p_eng > 0 else 0
+                raw_pct = ((val / total_p_eng) * 100.0) if total_p_eng > 0 else 0.0
+                pct_str = "&lt;1%" if (val > 0 and raw_pct < 1.0) else f"{round(raw_pct)}%"
                 rel_w = max(4, round((val / max_p_eng) * 100)) if val > 0 else 0
                 icon_svg = get_platform_icon(plat, size=15, custom_color=col)
                 items.append(
@@ -108,7 +109,7 @@ def render_slide_volume_user_engagement_reach(df, selected_topic='MBG', topic_la
                     f'<div style="background:{col}; width:{rel_w}%; height:100%; border-radius:6px; transition:width 0.3s ease;"></div>'
                     f'</div>'
                     f'<div style="width:105px; text-align:right; font-size:11.5px; font-weight:700; color:#0F172A;">'
-                    f'{pct}% <span style="font-size:10.5px; font-weight:500; color:#64748B;">({fmt_val(val)})</span>'
+                    f'{pct_str} <span style="font-size:10.5px; font-weight:500; color:#64748B;">({fmt_val(val)})</span>'
                     f'</div>'
                     f'</div>'
                 )

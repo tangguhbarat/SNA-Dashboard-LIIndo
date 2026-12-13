@@ -441,13 +441,29 @@ def _load_main_data_cached(cache_key: str):
         else:
             df[col] = 0
 
-    # Sanitasi artefak parsing ID post (misal 15-digit FB ID terpotong di 500_000 pada post ber-like sangat kecil)
+    # Sanitasi artefak parsing ID post & pengali 1.000x Facebook (misal '48 komentar' -> 48000, '1 menyukai' -> 500000)
     bad_comm = (df['likes'] < 1000) & (df['comments'] >= 50_000)
     if bad_comm.any():
         df.loc[bad_comm, 'comments'] = 0
     bad_sh = (df['likes'] < 1000) & (df['shares'] >= 50_000)
     if bad_sh.any():
         df.loc[bad_sh, 'shares'] = 0
+    if 'platform' in df.columns:
+        _is_fb = df['platform'].astype(str).str.lower() == 'facebook'
+        if _is_fb.any():
+            df.loc[_is_fb & (df['comments'] >= 499_000), 'comments'] = 0
+            df.loc[_is_fb & (df['shares'] >= 499_000), 'shares'] = 0
+            df.loc[_is_fb & (df['likes'] >= 499_000) & (df['comments'] < 500), 'likes'] = 0
+            _c1k = _is_fb & (df['comments'] >= 2000) & ((df['comments'] % 1000) == 0) & (df['likes'] < (df['comments'] // 5))
+            if _c1k.any():
+                df.loc[_c1k, 'comments'] = (df.loc[_c1k, 'comments'] // 1000).astype('int32')
+            _s1k = _is_fb & (df['shares'] >= 2000) & ((df['shares'] % 1000) == 0) & (df['likes'] < (df['shares'] // 5))
+            if _s1k.any():
+                df.loc[_s1k, 'shares'] = (df.loc[_s1k, 'shares'] // 1000).astype('int32')
+            _cs = df['comments'] + df['shares']
+            _l1k = _is_fb & (df['likes'] >= 1000) & ((df['likes'] % 1000) == 0) & ((_cs <= 5) | (df['likes'] >= (_cs + 1) * 1500))
+            if _l1k.any():
+                df.loc[_l1k, 'likes'] = (df.loc[_l1k, 'likes'] // 1000).astype('int32')
 
     df['total_engagement'] = (df['likes'] + df['comments'] + df['shares'] + df['reposts']).astype('int32')
     df['reach'] = (df['views'] + (df['likes'] * 3) + (df['comments'] * 5) + (df['shares'] * 10) + (df['reposts'] * 10)).astype('int32')
@@ -631,10 +647,10 @@ def load_main_data():
     _sync_live_data_if_newer()
     for p in [PARQUET_PATH, CSV_PATH, MASTER_PARQUET, MASTER_CSV]:
         if os.path.exists(p):
-            return _load_main_data_cached(f"v8:{p}:{os.path.getmtime(p)}")
+            return _load_main_data_cached(f"v9:{p}:{os.path.getmtime(p)}")
     csv_files = sorted(glob.glob(os.path.join(SCRAPE_DIR, 'scraped_*_Only.csv')))
     sig = "|".join(f"{os.path.basename(f)}:{os.path.getmtime(f)}" for f in csv_files)
-    return _load_main_data_cached(f"v8:scrape:{sig}")
+    return _load_main_data_cached(f"v9:scrape:{sig}")
 
 
 def filter_dataset(df, selected_topic='Semua', selected_platform='Semua', start_date=None, end_date=None):
