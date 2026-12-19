@@ -1,0 +1,228 @@
+{
+  "topic": "Nahdlatul_Ulama",
+  "total_nodes": 32915,
+  "total_edges": 33489,
+  "exported_gexf_nodes": 12000,
+  "top_influencers": [
+    {
+      "rank": 1,
+      "user": "nuonline",
+      "in_degree": 862,
+      "out_degree": 811,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 5.72,
+      "platform": "News",
+      "engagement": 0
+    },
+    {
+      "rank": 2,
+      "user": "nu_online",
+      "in_degree": 430,
+      "out_degree": 317,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 14.07,
+      "platform": "Twitter",
+      "engagement": 232661
+    },
+    {
+      "rank": 3,
+      "user": "nahdlatululama",
+      "in_degree": 311,
+      "out_degree": 112,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 24.27,
+      "platform": "Instagram",
+      "engagement": 70557
+    },
+    {
+      "rank": 4,
+      "user": "sorotan",
+      "in_degree": 302,
+      "out_degree": 0,
+      "sentiment": "Positif",
+      "emotion": "Neutral",
+      "nss": 52.98,
+      "platform": "Mentioned",
+      "engagement": 0
+    },
+    {
+      "rank": 5,
+      "user": "nuonlinejabar",
+      "in_degree": 285,
+      "out_degree": 313,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 10.49,
+      "platform": "News",
+      "engagement": 29
+    },
+    {
+      "rank": 6,
+      "user": "uc2pdrcmung965je9nnxvdvw",
+      "in_degree": 233,
+      "out_degree": 72,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": -8.29,
+      "platform": "YouTube",
+      "engagement": 192713
+    },
+    {
+      "rank": 7,
+      "user": "nuonline_id",
+      "in_degree": 221,
+      "out_degree": 159,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 19.52,
+      "platform": "Threads",
+      "engagement": 387217
+    },
+    {
+      "rank": 8,
+      "user": "nuonlinejakarta",
+      "in_degree": 213,
+      "out_degree": 188,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 5.25,
+      "platform": "News",
+      "engagement": 140
+    },
+    {
+      "rank": 9,
+      "user": "nuonlinejawatimur",
+      "in_degree": 207,
+      "out_degree": 198,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 21.57,
+      "platform": "News",
+      "engagement": 0
+    },
+    {
+      "rank": 10,
+      "user": "nuonlinejombang",
+      "in_degree": 203,
+      "out_degree": 173,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 8.72,
+      "platform": "News",
+      "engagement": 9979
+    },
+    {
+      "rank": 11,
+      "user": "ngaji_ala_nu",
+      "in_degree": 190,
+      "out_degree": 57,
+      "sentiment": "Positif",
+      "emotion": "Trust",
+      "nss": 33.33,
+      "platform": "Facebook",
+      "engagement": 41578
+    },
+    {
+      "rank": 12,
+      "user": "nuonlinelampung",
+      "in_degree": 186,
+      "out_degree": 169,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 9.64,
+      "platform": "News",
+      "engagement": 681
+    },
+    {
+      "rank": 13,
+      "user": "nahdliyincom",
+      "in_degree": 180,
+      "out_degree": 111,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 15.5,
+      "platform": "TikTok",
+      "engagement": 83511
+    },
+    {
+      "rank": 14,
+      "user": "nuonlinejateng",
+      "in_degree": 177,
+      "out_degree": 189,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 16.64,
+      "platform": "News",
+      "engagement": 13703
+    },
+    {
+      "rank": 15,
+      "user": "uco3muy2mwpmlbb21a_9dvpw",
+      "in_degree": 158,
+      "out_degree": 132,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 6.78,
+      "platform": "YouTube",
+      "engagement": 94453
+    },
+    {
+      "rank": 16,
+      "user": "tvnu.id",
+      "in_degree": 149,
+      "out_degree": 79,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": 30.83,
+      "platform": "Threads",
+      "engagement": 198567
+    },
+    {
+      "rank": 17,
+      "user": "lembagadakwah_pbnu",
+      "in_degree": 140,
+      "out_degree": 4,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": -15.49,
+      "platform": "Instagram",
+      "engagement": 21
+    },
+    {
+      "rank": 18,
+      "user": "ucrnchnafhhwzzja__60k1wa",
+      "in_degree": 135,
+      "out_degree": 29,
+      "sentiment": "Netral",
+      "emotion": "Surprise",
+      "nss": -3.23,
+      "platform": "YouTube",
+      "engagement": 157840
+    },
+    {
+      "rank": 19,
+      "user": "grok",
+      "in_degree": 135,
+      "out_degree": 39,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": -9.34,
+      "platform": "Twitter",
+      "engagement": 160
+    },
+    {
+      "rank": 20,
+      "user": "uc1l-mwwb_gdylun9qlyczda",
+      "in_degree": 127,
+      "out_degree": 74,
+      "sentiment": "Netral",
+      "emotion": "Neutral",
+      "nss": -18.18,
+      "platform": "YouTube",
+      "engagement": 93540
+    }
+  ]
+}
