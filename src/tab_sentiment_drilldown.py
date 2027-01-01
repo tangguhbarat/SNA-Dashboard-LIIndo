@@ -724,7 +724,7 @@ def render_tab_sentiment_drilldown(df_filtered, **kwargs):
         df_display = df_display[df_display['detected_region'].astype(str) == selected_reg_filter]
 
     if search_q.strip():
-        q_clean = search_q.strip()
+        tokens = [tok for tok in re.split(r'\s+', search_q.strip()) if tok]
         blob = (
             (df_display['cleaned_content'] if 'cleaned_content' in df_display.columns else pd.Series('', index=df_display.index)).fillna('').astype(str) + " "
             + (df_display['raw_content'] if 'raw_content' in df_display.columns else pd.Series('', index=df_display.index)).fillna('').astype(str) + " "
@@ -732,7 +732,10 @@ def render_tab_sentiment_drilldown(df_filtered, **kwargs):
             + df_display['detected_region'].astype(str) + " "
             + (df_display['location'] if 'location' in df_display.columns else pd.Series('', index=df_display.index)).fillna('').astype(str)
         )
-        df_display = df_display[blob.str.contains(q_clean, case=False, na=False, regex=False)]
+        mask_q = pd.Series(True, index=df_display.index)
+        for tok in tokens:
+            mask_q &= blob.str.contains(tok, case=False, na=False, regex=False)
+        df_display = df_display[mask_q]
 
     if df_display.empty:
         st.info(f"Tidak ada postingan {selected_sent} yang cocok dengan filter saat ini.")
