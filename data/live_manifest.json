@@ -1,0 +1,9 @@
+{
+  "project": "LII",
+  "updated_at_wib": "2027-01-03 01:05:41 WIB",
+  "updated_epoch": 1798913141,
+  "pipeline_mode": "fast30",
+  "total_rows": 250000,
+  "min_date": "2026-02-27",
+  "max_date": "2027-01-02"
+}
